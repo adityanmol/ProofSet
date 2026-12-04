@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.14
+// @version      1.2.15
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.14';
+  const VERSION = '1.2.15';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -608,11 +608,25 @@
   const PHONE_STATUS_ICONS = '<svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>'
     + '<svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .6 10.2 10.2 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7.1 7.1 0 0 0 8 3.9a7.1 7.1 0 0 0-4.8 1.8l1.1 1.2A5.5 5.5 0 0 1 8 5.5Zm0 3.3c.6 0 1.1.2 1.5.6L8 11 6.5 9.4c.4-.4.9-.6 1.5-.6Z"/></svg>'
     + '<span class="ps-batt" aria-hidden="true"><span></span></span>';
-  const phoneWrap = (inner) => `<div class="ps-dev"><div class="ps-dev-screen"><div class="ps-dev-status"><span class="ps-dev-time">9:41</span><span class="ps-dev-island"></span><span class="ps-dev-icons">${PHONE_STATUS_ICONS}</span></div>${inner}<div class="ps-dev-home"></div></div></div>`;
+  // Status bar clock: the viewer's own local time (hours:minutes, like a phone), kept current while shown.
+  const phoneTime = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AaPp]\.?[Mm]\.?$/, '');
+  let phoneClock = null;
+  function startPhoneClock() {
+    const paint = () => {
+      const els = document.querySelectorAll('.ps-dev-time');
+      if (!els.length) { clearInterval(phoneClock); phoneClock = null; return; }
+      const t = phoneTime();
+      els.forEach((e) => { if (e.textContent !== t) e.textContent = t; });
+    };
+    paint();
+    if (!phoneClock) phoneClock = setInterval(paint, 15000);
+  }
+  const phoneWrap = (inner) => `<div class="ps-dev"><div class="ps-dev-screen"><div class="ps-dev-status"><span class="ps-dev-time">${phoneTime()}</span><span class="ps-dev-island"></span><span class="ps-dev-icons">${PHONE_STATUS_ICONS}</span></div>${inner}<div class="ps-dev-home"></div></div></div>`;
   // Real phone proportions, as in Chrome's device toolbar (iPhone 12 / 13 / 14: 390 x 844 CSS px).
   // The phone is never squashed: when there's less room it is scaled down as a whole (CSS zoom).
   const PHONE_W = 390, PHONE_H = 844, PHONE_BEZEL = 12, PHONE_STATUS_H = 50;
   function fitPhone(dev, ifr, availPx) {
+    startPhoneClock();
     ifr.style.width = PHONE_W + 'px';
     ifr.style.height = (PHONE_H - PHONE_STATUS_H) + 'px';
     const zoom = Math.max(0.45, Math.min(1, availPx / (PHONE_H + 2 * PHONE_BEZEL)));
@@ -841,7 +855,7 @@
   .ps-mright{display:flex;align-items:center;gap:8px}
   .ps-ibtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:30px;box-sizing:border-box;padding:0;border:1px solid #b7c3f7;border-radius:4px;background:#fff;color:#0a2ecc;cursor:pointer;text-decoration:none}
   .ps-ibtn:hover:not(:disabled){background:#eef1fd}
-  .ps-ibtn.on{background:#0a2ecc;border-color:#0a2ecc;color:#fff}
+  .ps-ibtn.on,.ps-ibtn.on:hover:not(:disabled){background:#0a2ecc;border-color:#0a2ecc;color:#fff;cursor:default}
   .ps-ibtn:disabled{color:#c9d0d9;border-color:#e1e5ea;cursor:not-allowed}
   .ps-igrp{display:inline-flex}
   .ps-igrp .ps-ibtn{border-radius:0}
@@ -861,6 +875,13 @@
   .ps-tip.tip-r::after{left:auto;right:0;transform:translateY(-2px)}
   .ps-tip.tip-r:hover::after{transform:translateY(0)}
   .ps-tipwrap{display:inline-flex}
+  /* IO's stylesheet gives many elements "transition: .5s", which made layout changes (Desktop <-> Mobile)
+     slide across the screen. ProofSet's elements opt out; its own deliberate transitions come back below. */
+  #ps-overlay,#ps-overlay *,#ps-zoom,#ps-zoom *,#ps-page,#ps-page *,#ps-toast,#ps-toast *{transition:none}
+  #ps-overlay .ps-card{transition:.5s}
+  #ps-overlay .ps-tip::after,#ps-zoom .ps-tip::after,#ps-page .ps-tip::after{transition:opacity .12s ease,transform .12s ease}
+  #ps-page .ps-copy{transition:background .15s ease,transform .08s ease}
+  #ps-overlay .ps-audbtn .car{transition:transform .15s ease}
   /* Phone frame (Mobile view). */
   .ps-dev{position:relative;margin:0 auto;width:max-content}
   .ps-dev-status,.ps-dev-home{display:none}

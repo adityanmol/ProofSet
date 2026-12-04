@@ -1,5 +1,11 @@
 # Changelog
 
+## Pre-prod 1.2.15
+
+- Fix: switching Desktop <-> Mobile slid the email / phone across the screen. IO's own stylesheet gives many elements "transition: .5s" (all properties), which ProofSet's elements inherited. ProofSet's drawer, popup, proof page and toasts now opt out, so the switch happens in place, centred; only ProofSet's own small effects (tooltips, card lift, Copy button) keep their animation.
+- The active Desktop / Mobile button keeps its blue look on hover.
+- The phone's status bar shows the viewer's real local time (e.g. 4:27), updated while the phone is on screen.
+
 ## Pre-prod 1.2.14
 
 - Mobile view phone: grey / silver frame instead of near-black.
