@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.16
+
+- Proof page: the campaign name in the header is no longer cut off; long names wrap onto a second line.
+- Proof page: "Estimated size" now sits right under "Proof for ...", above the subject line. The Desktop / Mobile switch moved up to the same row as "Proof for ...".
+
 ## Pre-prod 1.2.15
 
 - Fix: switching Desktop <-> Mobile slid the email / phone across the screen. IO's own stylesheet gives many elements "transition: .5s" (all properties), which ProofSet's elements inherited. ProofSet's drawer, popup, proof page and toasts now opt out, so the switch happens in place, centred; only ProofSet's own small effects (tooltips, card lift, Copy button) keep their animation.

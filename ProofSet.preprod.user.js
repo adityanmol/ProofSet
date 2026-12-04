@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.15
+// @version      1.2.16
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.15';
+  const VERSION = '1.2.16';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -909,7 +909,7 @@
   .ps-pbrand{display:inline-flex;flex-direction:column;align-items:center;gap:1px;flex:none}
   .ps-pbrand .ps-by{justify-content:center}
   .ps-pver{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#656f85}
-  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:1.6em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:1.6em;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
   .ps-pacts{display:flex;align-items:center;gap:10px;flex:none}
   .ps-pacts .ps-b{height:36px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-sizing:border-box}
   .ps-b .icon{flex:none}
@@ -936,6 +936,8 @@
   .ps-pleft{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
   .ps-pmeta{background:#fff;border:1px solid #e1e5ea;border-radius:6px;padding:14px 16px}
   .ps-prow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
+  .ps-ptop{margin-top:0}.ps-ptop .ps-pfor{margin:0}
+  .ps-psize{margin:4px 0 8px}
   .ps-pframe{background:#fff;border:1px solid #e1e5ea;border-radius:6px;padding:16px;overflow:auto}
   .ps-pframe iframe{display:block;margin:0 auto;border:0;background:#fff}
   .ps-pside{flex:0 0 380px;display:flex;flex-direction:column;gap:16px;align-self:flex-start;position:sticky;top:0}
@@ -1278,10 +1280,10 @@
     el.querySelector('.ps-pbody').innerHTML = `
       <section class="ps-pleft">
         <div class="ps-pmeta">
-          <h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
-          <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
-          <div class="ps-prow"><div class="ps-mchips"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
+          <div class="ps-prow ps-ptop"><h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
             <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (390 x 844)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
+          <div class="ps-mchips ps-psize"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
+          <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
         </div>
         ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
         <div class="ps-pframe"><div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div></div>
