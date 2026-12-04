@@ -106,9 +106,42 @@
     return [...set];
   }
 
+  // The editor's Vuex store lives as long as the page, so it is looked up once (the lookup walks the DOM).
+  let storeCache = null;
   function store() {
+    if (storeCache && storeCache.getters) return storeCache;
     const vm = vueVms()[0];
-    return vm && vm.$root && vm.$root.$store;
+    storeCache = (vm && vm.$root && vm.$root.$store) || null;
+    return storeCache;
+  }
+
+  // True when the Design step has an email to preview (HTML with visible text, an image or a table).
+  // Checked on each page-watcher tick; the parse is skipped while the HTML is unchanged.
+  let tplCheck = { html: null, ok: false };
+  function hasTemplate() {
+    let html = '';
+    try { const g = store() && store().getters; html = (g && g['EMAIL_LOCALIZATION_STORE/getTemplateHTML']) || ''; } catch (e) { /* not ready */ }
+    if (html === tplCheck.html) return tplCheck.ok;
+    let ok = false;
+    if (html && html.trim()) {
+      try {
+        const body = new DOMParser().parseFromString(html, 'text/html').body;
+        ok = !!body && (/\S/.test(body.textContent || '') || !!body.querySelector('img,table'));
+      } catch (e) { ok = true; }
+    }
+    tplCheck = { html, ok };
+    return ok;
+  }
+  function paintCtaState() {
+    const btn = document.getElementById(`ps-btn-${CHANNEL}`);
+    if (!btn) return;
+    const ok = hasTemplate();
+    if (btn.disabled === !ok) return;
+    btn.disabled = !ok;
+    btn.parentElement.title = ok ? '' : 'Add or build a design for this email first; ProofSet previews the design.'; // disabled buttons get no hover in some browsers
+    btn.title = ok
+      ? "Preview this email for customers in this campaign's audience" + (IS_PROD ? '' : ' (pre-prod build)')
+      : 'Add or build a design for this email first; ProofSet previews the design.';
   }
 
   async function api(url, opts = {}) {
@@ -654,7 +687,9 @@
      so the footer reads: Proofly | ProofSet | Preview and Test Message | Save and Continue. */
   #ecp-cta{order:-1}
   .ps-btn{display:flex;align-items:center;gap:8px;height:40px;padding:8px 14px;box-sizing:border-box;border-radius:4px;border:1px solid #0a2ecc;background:#fff;color:#0a2ecc;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:15px;font-weight:400;cursor:pointer;white-space:nowrap;line-height:1}
-  .ps-btn:hover{background:#eef1fd}
+  .ps-btn:hover:not(:disabled){background:#eef1fd}
+  .ps-btn:disabled{border-color:#c9d0d9;color:#9aa3b2;background:#f7f8fa;cursor:not-allowed}
+  .ps-btn:disabled .ps-pre{background:#9aa3b2}
   .ps-btn svg{flex:none}
   .ps-btn .ps-pre{font-size:9px;font-weight:700;letter-spacing:.72px;background:#0a2ecc;color:#fff;border-radius:4px;padding:2px 4px;position:relative;top:-4.5px}
   .ps-btn.is-pre{border-style:dashed}
@@ -985,7 +1020,7 @@
     const ci = campaignInfo();
     const ctaId = `ps-cta-${CHANNEL}`;
     if (!ci || ci.step !== 'design') { document.getElementById(ctaId)?.remove(); return; }
-    if (document.getElementById(ctaId)) return;
+    if (document.getElementById(ctaId)) { paintCtaState(); return; }
     const anchor = document.getElementById('preview-and-test-message-footer-button')
       || [...document.querySelectorAll('button')].find((b) => /Preview and Test Message/i.test(b.textContent || ''));
     if (!anchor) return;
@@ -1007,10 +1042,11 @@
     btn.type = 'button';
     btn.title = "Preview this email for customers in this campaign's audience" + (IS_PROD ? '' : ' (pre-prod build)');
     btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg><span>ProofSet</span>' + (IS_PROD ? '' : '<span class="ps-pre">PRE</span>');
-    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openDrawer(); });
+    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (!btn.disabled) openDrawer(); });
     wrap.appendChild(btn);
     slot.parentElement.insertBefore(wrap, slot);
     initUpdateNotice(wrap);
+    paintCtaState();
   }
 
   // While ProofSet is open the page behind it does not scroll; the original overflow is put back on close.

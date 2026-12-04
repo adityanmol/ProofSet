@@ -6,7 +6,7 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.0.0** (first public release). Pre-prod: 1.2.7.
+Current stable version: **1.0.0** (first public release). Pre-prod: 1.2.8.
 
 ## Install
 

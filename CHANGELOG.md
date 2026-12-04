@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.8
+
+- Fix: the ProofSet button was clickable on a Design step with no design yet. It is now disabled (greyed, with a hover note "Add or build a design for this email first") until the editor has an email to preview, and turns on by itself once a design is added. The check reads the editor's HTML only when it changes.
+
 ## Pre-prod 1.2.7
 
 - Send test email from the proof popup. The test icon opens a "Send a test email" dialog over the proof:
