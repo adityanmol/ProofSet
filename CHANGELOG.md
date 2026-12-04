@@ -1,5 +1,14 @@
 # Changelog
 
+## Production 1.2.0 (= pre-prod 1.2.16): proof page
+
+- **Proof page in a new tab.** "Open in new tab" in the proof popup opens the campaign's IO address with the proof after a '#'. The page shows the campaign name, "Proof for <customer>" (linked to their IO profile), estimated size, subject and preheader, the email (Desktop, or Mobile inside a phone frame), and **Send test email** on the right. Nothing is stored: the tab renders the proof again from the campaign's saved design under the viewer's own IO login.
+- **Share** (copy the link, for IO users with ProofSet) and **Visit campaign** (opens the campaign in a new tab).
+- **Mobile view as a phone:** grey frame at real 390 x 844 proportions (scaled to fit), Dynamic Island, the viewer's real time in the status bar, home indicator; the email scrolls inside the phone with no visible scrollbar.
+- **Campaign name** above "Proof for ..." in the popup.
+- **IO-style toasts** at the bottom right.
+- Fixes: no sliding when switching Desktop / Mobile (IO's global transitions are switched off for ProofSet's elements); the active view button keeps its look on hover; one "Sending…" label while sending.
+
 ## Pre-prod 1.2.16
 
 - Proof page: the campaign name in the header is no longer cut off; long names wrap onto a second line.
