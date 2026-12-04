@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.14
+
+- Mobile view phone: grey / silver frame instead of near-black.
+- Real phone proportions, as in Chrome's device toolbar (iPhone 12 / 13 / 14: 390 x 844). The email renders 390px wide; when there's less room, the whole phone is scaled down (CSS zoom) instead of being made shorter, so the shape never changes. Tooltip: "Mobile view (390 x 844)".
+
 ## Pre-prod 1.2.13
 
 - Send test: while sending, only the button says "Sending…" (the extra "Sending…" line under the form is gone).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.13
+// @version      1.2.14
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.13';
+  const VERSION = '1.2.14';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -609,9 +609,16 @@
     + '<svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .6 10.2 10.2 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7.1 7.1 0 0 0 8 3.9a7.1 7.1 0 0 0-4.8 1.8l1.1 1.2A5.5 5.5 0 0 1 8 5.5Zm0 3.3c.6 0 1.1.2 1.5.6L8 11 6.5 9.4c.4-.4.9-.6 1.5-.6Z"/></svg>'
     + '<span class="ps-batt" aria-hidden="true"><span></span></span>';
   const phoneWrap = (inner) => `<div class="ps-dev"><div class="ps-dev-screen"><div class="ps-dev-status"><span class="ps-dev-time">9:41</span><span class="ps-dev-island"></span><span class="ps-dev-icons">${PHONE_STATUS_ICONS}</span></div>${inner}<div class="ps-dev-home"></div></div></div>`;
-  const PHONE_STATUS_H = 50;
-  // Screen height that fits the space available (between a small phone and a large one).
-  const phoneScreenH = (availPx) => Math.max(460, Math.min(780, Math.floor(availPx)));
+  // Real phone proportions, as in Chrome's device toolbar (iPhone 12 / 13 / 14: 390 x 844 CSS px).
+  // The phone is never squashed: when there's less room it is scaled down as a whole (CSS zoom).
+  const PHONE_W = 390, PHONE_H = 844, PHONE_BEZEL = 12, PHONE_STATUS_H = 50;
+  function fitPhone(dev, ifr, availPx) {
+    ifr.style.width = PHONE_W + 'px';
+    ifr.style.height = (PHONE_H - PHONE_STATUS_H) + 'px';
+    const zoom = Math.max(0.45, Math.min(1, availPx / (PHONE_H + 2 * PHONE_BEZEL)));
+    if (dev) dev.style.zoom = String(Math.round(zoom * 1000) / 1000);
+  }
+  function unfitPhone(dev) { if (dev) dev.style.zoom = ''; }
 
   // Scrollbars hidden inside the displayed email (it still scrolls); used for the popup and the proof page.
   const NO_SCROLLBAR_CSS = '<style data-ps>html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>';
@@ -859,10 +866,10 @@
   .ps-dev-status,.ps-dev-home{display:none}
   .ps-dev-screen{position:relative}
   .is-mobile .ps-mframe{outline:0;padding:4px 0 20px;background:none;min-width:0;width:auto;overflow:visible} /* room for the phone's shadow */
-  .is-mobile .ps-dev{padding:12px;border-radius:58px;background:linear-gradient(145deg,#2b2b2e,#111113);box-shadow:inset 0 0 0 2px #3c3c40,0 0 0 1px #0b0b0c,0 14px 30px rgba(17,24,39,.22)}
-  .is-mobile .ps-dev::before{content:"";position:absolute;right:-3px;top:170px;width:3px;height:86px;border-radius:0 3px 3px 0;background:#2b2b2e}
-  .is-mobile .ps-dev::after{content:"";position:absolute;left:-3px;top:140px;width:3px;height:120px;border-radius:3px 0 0 3px;background:linear-gradient(#2b2b2e 0 40%,transparent 40% 55%,#2b2b2e 55%)}
-  .is-mobile .ps-dev-screen{border-radius:46px;overflow:hidden;background:#fff}
+  .is-mobile .ps-dev{padding:12px;border-radius:60px;background:linear-gradient(145deg,#c9ccd2,#9ea2aa);box-shadow:inset 0 0 0 2px #d9dce1,inset 0 0 0 6px #8e929a,0 0 0 1px #8a8e96,0 14px 30px rgba(17,24,39,.18)}
+  .is-mobile .ps-dev::before{content:"";position:absolute;right:-3px;top:190px;width:3px;height:96px;border-radius:0 3px 3px 0;background:#a6aab1}
+  .is-mobile .ps-dev::after{content:"";position:absolute;left:-3px;top:150px;width:3px;height:140px;border-radius:3px 0 0 3px;background:linear-gradient(#a6aab1 0 38%,transparent 38% 52%,#a6aab1 52%)}
+  .is-mobile .ps-dev-screen{border-radius:48px;box-shadow:0 0 0 2px #2c2f35;overflow:hidden;background:#fff}
   .is-mobile .ps-dev-status{display:flex;justify-content:space-between;align-items:center;height:50px;padding:0 26px 0 34px;box-sizing:border-box;background:#fff;color:#000;font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Figtree,sans-serif}
   .ps-dev-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:32px;border-radius:20px;background:#000}
   .ps-dev-icons{display:inline-flex;align-items:center;gap:6px}.ps-dev-icons svg{fill:#000}
@@ -1253,7 +1260,7 @@
           <h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
           <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
           <div class="ps-prow"><div class="ps-mchips"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
-            <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
+            <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (390 x 844)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
         </div>
         ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
         <div class="ps-pframe"><div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div></div>
@@ -1267,10 +1274,9 @@
     const layout = () => {
       if (mode === 'mobile') {
         const top = el.querySelector('.ps-pframe').getBoundingClientRect().top;
-        const screenH = phoneScreenH(window.innerHeight - top - 32 - 24 - 24 - 24);
-        ifr.style.width = '375px';
-        ifr.style.height = (screenH - PHONE_STATUS_H) + 'px';
+        fitPhone(el.querySelector('.ps-dev'), ifr, window.innerHeight - top - 32 - 24 - 24);
       } else {
+        unfitPhone(el.querySelector('.ps-dev'));
         ifr.style.width = natural.w + 'px';
         ifr.style.height = natural.h + 'px';
       }
@@ -1935,7 +1941,7 @@
       const list = [...grid.children].filter((c) => c.isConnected && c.offsetParent !== null
         && c._psResult && !c._psResult.error && c._psResult.html);
       let idx = Math.max(0, list.indexOf(startCard));
-      const MOBILE_W = 375;
+      const MOBILE_W = PHONE_W;
       let mode = 'desktop';
       const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1951,7 +1957,7 @@
               <div class="ps-mchips"></div>
               <div class="ps-mright">
                 <span class="ps-igrp" role="group" aria-label="Preview width">
-                  <button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button>
+                  <button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip" data-w="mobile" data-tip="Mobile view (390 x 844)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button>
                 </span>
                 <span class="ps-tipwrap ps-tip tip-r ps-mtestwrap" data-tip="Send test message"><button type="button" class="ps-ibtn ps-mtest" aria-haspopup="dialog" aria-expanded="false" aria-label="Send test message">${ioIcon('line-architect-test-journey')}</button></span>
                 <a class="ps-ibtn ps-mopen ps-tip tip-r" target="_blank" rel="noopener" data-tip="Open proof page in new tab" aria-label="Open proof page in new tab">${ioIcon('line-export')}</a>
@@ -1979,11 +1985,9 @@
         if (!ifr) return;
         if (mode === 'mobile') {
           // The phone fits the popup's email area; the email scrolls inside the phone's screen.
-          const mb = q('.ps-mb');
-          const screenH = phoneScreenH(mb.clientHeight - 40 - 24 - 24);
-          ifr.style.width = MOBILE_W + 'px';
-          ifr.style.height = (screenH - PHONE_STATUS_H) + 'px';
+          fitPhone(slide.querySelector('.ps-dev'), ifr, q('.ps-mb').clientHeight - 40 - 24);
         } else {
+          unfitPhone(slide.querySelector('.ps-dev'));
           ifr.style.width = natural.w + 'px';
           ifr.style.height = natural.h + 'px';
         }
