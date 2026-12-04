@@ -1,5 +1,12 @@
 # Changelog
 
+## Pre-prod 1.2.10
+
+- Campaign name (from IO) above "Proof for ..." in the proof popup, and next to the ProofSet logo on the proof page.
+- Proof page: "Proof for <customer>" sits above the subject line; the size reads "Estimated size: X KB".
+- Proof page: "Back to campaign" is now **Visit campaign**, a link to the campaign's Design step (ctrl / cmd-click opens it in a new tab).
+- Proof page: **Share** button (top right) opens a small popover with the link, a note that it opens only for IO users with access to this panel and ProofSet installed, and a **Copy** button that shows "Copied".
+
 ## Pre-prod 1.2.9
 
 - "Open in new tab" in the proof popup now opens a full **proof page**: the campaign's own IO Design address with the proof after a '#' (`#proofset=1&p=<Profile ID>&l=<masked email>&v=<variation>`). ProofSet shows the proof on the left (subject, preheader, size, flags, Desktop / Mobile) and, on the right, the customer (linked to their IO profile) and the Send test email form (same as the popup; the toast confirms, the page stays open).

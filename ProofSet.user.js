@@ -801,6 +801,8 @@
   .ps-msubbar{position:relative;z-index:2;flex:none;display:flex;align-items:flex-start;gap:16px;padding:14px 20px;border-bottom:1px solid #e1e5ea;background:#fff}
   .ps-msubbar .ps-mnav{margin-left:auto}
   .ps-mtitle{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .ps-mtitlewrap{min-width:0}
+  .ps-mcamp{font-size:12px;color:#656f85;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ps-mtitle h3{margin:0;min-width:0;font-size:20px;font-weight:600;line-height:1.3;color:#2c3546;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ps-mtitle .who{color:#0a2ecc;text-decoration:none}
   .ps-mnav{display:flex;align-items:center;gap:4px;flex:none;font-size:13px;color:#656f85;white-space:nowrap}
@@ -840,7 +842,19 @@
   #ps-page{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#f7f8fa;font-family:Figtree,system-ui,-apple-system,sans-serif;color:#2c3546}
   .ps-ph{display:flex;align-items:center;gap:24px;padding:14px 28px;background:#fff;border-bottom:1px solid #e1e5ea;flex:none}
   .ps-ph .ps-logo{font-size:26px}
-  .ps-ptitle{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-pacts{display:flex;align-items:center;gap:10px;flex:none}
+  .ps-pacts .ps-b{height:36px;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
+  .ps-share{position:relative}
+  .ps-sharepop{position:absolute;top:calc(100% + 8px);right:0;z-index:5;width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:14px;background:#fff;border:1px solid #e1e5ea;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.15);font-size:13px}
+  .ps-sharepop[hidden]{display:none}
+  .ps-sharet{font-size:15px;font-weight:600;margin-bottom:4px}
+  .ps-sharen{color:#656f85;line-height:1.4;margin-bottom:10px}
+  .ps-sharerow{display:flex;gap:8px}
+  .ps-shareurl{flex:1;min-width:0;height:32px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font:12px/1 ui-monospace,Menlo,monospace;color:#2c3546;background:#f7f8fa}
+  .ps-sharerow .ps-b{height:32px;font-size:13px}
+  .ps-tip.show-tip::after{opacity:1;transform:translateY(0)}
+  .ps-pfor{margin:0 0 8px;font-size:18px;font-weight:600;color:#2c3546}
   .ps-pbody{flex:1;min-height:0;display:flex;gap:24px;padding:24px 28px;overflow:auto;box-sizing:border-box}
   .ps-pbody > .ps-empty{flex:1;align-self:flex-start;background:#fff}
   .ps-pleft{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
@@ -1037,6 +1051,9 @@
   // renders that customer's proof again from the SAVED design, which is exactly what a test email sends.
   // The '#' part is never sent to any server. Without ProofSet installed the link is the normal Design step.
   const PAGE_KEY = 'proofset:proof-page';
+  function campaignName() {
+    try { const g = store() && store().getters; return String((g && g['NEWSLETTER_STORE/getNewsletterName']) || '').replace(/\s+/g, ' ').trim(); } catch (e) { return ''; }
+  }
   function proofPageUrl(r) {
     if (!r || !r.user) return '';
     const pid = r.user.dummy ? 'test' : receiveAsFor(r);
@@ -1083,10 +1100,25 @@
     el.innerHTML = `<header class="ps-ph">
         <div class="ps-brand"><h2 class="ps-logo">ProofSet<sup class="ps-vtag">v${VERSION}${IS_PROD ? '' : ' \u00b7 pre-prod'}</sup></h2><div class="ps-brand-sub"><span class="ps-by">by ${PROOFLY_LOGO}</span></div></div>
         <div class="ps-ptitle"></div>
-        <button type="button" class="ps-b sec ps-pback">Back to campaign</button>
+        <div class="ps-pacts">
+          <div class="ps-share">
+            <button type="button" class="ps-b sec ps-sharebtn" aria-haspopup="dialog" aria-expanded="false" hidden>Share</button>
+            <div class="ps-sharepop" role="dialog" aria-label="Share this proof" hidden>
+              <div class="ps-sharet">Share this proof</div>
+              <div class="ps-sharen">For IO users only: the link opens for people with IO access to this panel and ProofSet installed.</div>
+              <div class="ps-sharerow"><input class="ps-shareurl" readonly aria-label="Proof link"><button type="button" class="ps-b ps-copy">Copy</button></div>
+            </div>
+          </div>
+          <a class="ps-b sec ps-pback" href="${esc(location.pathname + location.search)}">Visit campaign</a>
+        </div>
       </header>
       <div class="ps-pbody"><div class="ps-empty ps-busy"><div class="ps-spin"></div><div class="ps-stage">Loading the proof…</div><div class="ps-fun">Waiting for the campaign's saved design to load in IO.</div></div></div>`;
-    el.querySelector('.ps-pback').onclick = closeProofPage;
+    // Visit campaign: the campaign's own Design step in this tab (ctrl / cmd-click still opens a new tab).
+    el.querySelector('.ps-pback').addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      closeProofPage();
+    });
     document.body.appendChild(el);
     lockPage();
     return el;
@@ -1111,6 +1143,34 @@
     pageState.rendering = false;
     pageState.done = true;
   }
+  // Share: a small popover with the link (rebuilt from the request, so it works after a login redirect too).
+  function setupShare(el, req) {
+    const btn = el.querySelector('.ps-sharebtn');
+    const pop = el.querySelector('.ps-sharepop');
+    const url = new URL(location.origin + location.pathname + location.search);
+    const hp = new URLSearchParams({ proofset: '1', p: req.p, l: req.l || '' });
+    if (req.v) hp.set('v', req.v);
+    url.hash = hp.toString();
+    el.querySelector('.ps-shareurl').value = url.toString();
+    btn.hidden = false;
+    const show = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) el.querySelector('.ps-shareurl').select(); };
+    btn.onclick = () => show(pop.hidden);
+    el.addEventListener('mousedown', (e) => { if (!pop.hidden && !e.target.closest('.ps-share')) show(false); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { show(false); btn.focus(); } });
+    window.addEventListener('blur', () => { if (!pop.hidden && document.activeElement && document.activeElement.tagName === 'IFRAME') show(false); }); // click into the email
+    const copyBtn = el.querySelector('.ps-copy');
+    copyBtn.onclick = async () => {
+      const inp = el.querySelector('.ps-shareurl');
+      let ok = false;
+      try { await navigator.clipboard.writeText(inp.value); ok = true; } catch (e) {
+        try { inp.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      }
+      copyBtn.dataset.tip = ok ? 'Copied' : 'Press Ctrl / Cmd + C to copy';
+      copyBtn.classList.add('ps-tip', 'tip-r', 'show-tip');
+      clearTimeout(copyBtn._t);
+      copyBtn._t = setTimeout(() => copyBtn.classList.remove('show-tip'), 1500);
+    };
+  }
   async function renderProofPage(req) {
     const el = pageState.el;
     const user = req.p === 'test' ? TEST_USER : { insiderId: req.p, label: req.l || 'Customer' };
@@ -1121,13 +1181,18 @@
     const activeV = String((g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId']) || '');
     const flags = flagsFor(r);
     const pid = receiveAsFor(r);
-    el.querySelector('.ps-ptitle').innerHTML = `Proof for <b>${esc(user.label)}</b>`;
-    document.title = `Proof for ${user.label} - ProofSet`;
+    const cname = campaignName();
+    const title = el.querySelector('.ps-ptitle');
+    title.textContent = cname || `Campaign ${campaignInfo().id}`;
+    title.title = title.textContent;
+    document.title = `Proof for ${user.label} - ${cname || 'ProofSet'}`;
+    setupShare(el, req);
     el.querySelector('.ps-pbody').innerHTML = `
       <section class="ps-pleft">
         <div class="ps-pmeta">
+          <h3 class="ps-pfor">Proof for ${esc(user.label)}</h3>
           <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
-          <div class="ps-prow"><div class="ps-mchips"><span class="kb">${kb(r.bytes || 0)} KB</span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
+          <div class="ps-prow"><div class="ps-mchips"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
             <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
         </div>
         ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
@@ -1814,7 +1879,7 @@
       z.innerHTML = `<div class="ps-modal" role="dialog" aria-modal="true">
           <div class="ps-mh">
             <div class="ps-mtitle">
-              <h3>Proof for <a class="who" target="_blank" rel="noopener" title="Open customer profile in IO"></a></h3>
+              <div class="ps-mtitlewrap"><div class="ps-mcamp"></div><h3>Proof for <a class="who" target="_blank" rel="noopener" title="Open customer profile in IO"></a></h3></div>
               <button class="ps-mclose ps-tip tip-r" data-tip="Close (Esc)" aria-label="Close">&times;</button>
             </div>
             <div class="ps-mtools">
@@ -1870,6 +1935,10 @@
         }
         who.closest('h3').classList.toggle('has-tip', !!r.user.dummy);
         q('.ps-modal').setAttribute('aria-label', `Proof for ${r.user.label}`);
+        const cn = campaignName();
+        q('.ps-mcamp').textContent = cn;
+        q('.ps-mcamp').title = cn;
+        q('.ps-mcamp').hidden = !cn;
         q('.pos').textContent = `${idx + 1} / ${list.length}`;
         q('[data-nav="-1"]').disabled = idx === 0;
         q('[data-nav="1"]').disabled = idx === list.length - 1;
