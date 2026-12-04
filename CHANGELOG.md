@@ -1,5 +1,10 @@
 # Changelog
 
+## Production 1.1.0 (= pre-prod 1.2.8)
+
+- Send test email from the proof popup: recipients (up to 15), IO's authorization tick, personalized as the proof's customer, same request as IO's own Save and Send; success toast, the proof stays open.
+- The ProofSet button is disabled until the Design step has a design.
+
 ## Pre-prod 1.2.8
 
 - Fix: the ProofSet button was clickable on a Design step with no design yet. It is now disabled (greyed, with a hover note "Add or build a design for this email first") until the editor has an email to preview, and turns on by itself once a design is added. The check reads the editor's HTML only when it changes.

@@ -7,6 +7,7 @@
  *   node build.js --bump-preprod  next pre-prod version (1.2.6 -> 1.2.7), then build
  *   node build.js --bump-prod     next production version (1.0.0 -> 1.0.1), written into
  *                                 ProofSet.user.js, then build. Use when releasing to main.
+ *   node build.js --set-prod=1.1.0  same as --bump-prod but to a chosen (higher) version.
  *
  * Versions: production and pre-prod are numbered separately, in versions.json.
  *   prod    = @version / const VERSION in ProofSet.user.js (what main serves)
@@ -86,6 +87,16 @@ if (process.argv.includes('--bump-prod')) {
   setProdVersion(versions.prod);
   writeVersions(versions);
   console.log(`production version is now ${versions.prod}`);
+}
+const setArg = process.argv.find((a) => a.startsWith('--set-prod='));
+if (setArg) {
+  const ver = setArg.split('=')[1];
+  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  if (!SEMVER.test(ver) || cmp(ver, versions.prod) <= 0) throw new Error(`build.js: --set-prod needs a version higher than ${versions.prod}`);
+  versions.prod = ver;
+  setProdVersion(ver);
+  writeVersions(versions);
+  console.log(`production version is now ${ver}`);
 }
 const out = build(versions);
 if (process.argv.includes('--check')) {

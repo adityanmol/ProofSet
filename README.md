@@ -6,7 +6,7 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.0.0** (first public release). Pre-prod: 1.2.8.
+Current stable version: **1.1.0** (= pre-prod 1.2.8). Pre-prod: 1.2.8.
 
 ## Install
 
@@ -44,7 +44,7 @@ Production and pre-prod are numbered separately, in `versions.json`:
 Each line only goes up, so Tampermonkey auto-updates both installs.
 
 - Every change for validation: `node build.js --bump-preprod`, commit on `staging`, merge to `pre-prod`.
-- Releasing to everyone: `node build.js --bump-prod` (on the commit you release), commit, merge to `pre-prod` and `main`. Note in CHANGELOG which pre-prod build it equals.
+- Releasing to everyone: `node build.js --bump-prod` or `node build.js --set-prod=x.y.z` (on the commit you release), commit, merge to `pre-prod` and `main`. Note in CHANGELOG which pre-prod build it equals.
 - `node build.js --check` fails if the pre-prod file is out of date or the two version sources disagree.
 
 `ProofSet.user.js` is the only file to edit. `ProofSet.preprod.user.js` is generated from it:
