@@ -1,5 +1,16 @@
 # Changelog
 
+## Pre-prod 1.2.7
+
+- Send test email from the proof popup. The test icon opens a "Send a test email" dialog over the proof:
+  - Up to 15 addresses as chips (Enter, comma, Tab or paste; invalid ones are marked red), pre-filled with the addresses IO remembers for test messages.
+  - "Authorized to send to the added email addresses" must be ticked for each send, like IO.
+  - The test is personalized as the proof's customer (IO's `receiveAs` = their Profile ID). The test profile and listed addresses with no IO profile are sent as IO's Anonymous, and the dialog says so.
+  - Uses the same request as IO's own "Save and Send": `POST /newsletter/{id}/test-campaign` with the recipients, the active variation and the customer.
+  - IO sends the saved design, so if the editor has unsaved changes ProofSet stops and offers "Save in IO and send" (IO's own save of the Design step; nothing is saved without that click).
+  - On success the dialog closes, the proof popup stays open, and a toast confirms "Test email sent successfully on <addresses>". Errors from IO stay in the dialog.
+  - Esc or a click outside closes only the dialog; the arrow keys don't change proofs while typing. Hidden for IO roles that can't send tests.
+
 ## Production 1.0.0 (first public release, = pre-prod 1.2.6)
 
 First release for everyone. It contains everything validated in pre-prod up to build 1.2.6 (listed below under "Pre-release history"):

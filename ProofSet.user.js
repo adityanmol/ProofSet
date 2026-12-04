@@ -187,6 +187,54 @@
   // Also picks up "Attributes: Email Address is / contains a@x.com, b@y.com" conditions: full email
   // addresses listed in the rule (type 'emails'). Partial values such as "@brand.com" are ignored.
   const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+  /* ---------------- test send ---------------- */
+  // Same request as IO's own "Save and Send" in Preview and Test Message:
+  //   POST /newsletter/{campaignId}/test-campaign  { email: "a@x.com, b@y.com", variation, receiveAs? }
+  // receiveAs = Profile ID of the customer the test is personalized as; without it IO sends as Anonymous.
+  // IO sends the campaign's SAVED design, so ProofSet only sends when the editor has no unsaved changes.
+  const TEST_MAX = 15; // IO's own limit per test send
+  let lastTestRecipients = null; // remembered for this page only
+  function ioRememberedRecipients() {
+    for (const k of ['rememberEmailsList', 'test-email-addresses']) {
+      try {
+        const v = JSON.parse(localStorage.getItem(k) || 'null');
+        if (Array.isArray(v)) { const ok = v.filter((e) => EMAIL_RE.test(String(e))); if (ok.length) return ok.slice(0, TEST_MAX); }
+      } catch (e) { /* ignore */ }
+    }
+    return [];
+  }
+  const editorVm = () => vueVms().find((v) => v.$options && v.$options.methods && v.$options.methods.hasUnsavedPageChanges);
+  function designHasUnsavedChanges() {
+    const v = editorVm();
+    if (v) { try { return !!v.hasUnsavedPageChanges(); } catch (e) { /* fall through */ } }
+    const g = store() && store().getters;
+    return !!(g && g['COMMON_STORE/getInitialStateChanged']);
+  }
+  // IO's own save of the Design step (validates, saves, shows IO's message; stays on the page).
+  async function saveDesignInIO() {
+    const v = editorVm();
+    if (!v || typeof v.save !== 'function') throw new Error("ProofSet couldn't reach IO's save. Save the design in IO, then send the test.");
+    const ok = await v.save();
+    if (ok !== true || designHasUnsavedChanges()) throw new Error('IO did not save the design (check the messages in IO), so the test was not sent.');
+  }
+  function testSendBlockedReason() {
+    const g = store() && store().getters;
+    const role = String((g && g['COMMON_STORE_NEW/getUserRole']) || '');
+    if (/view|read/i.test(role)) return "Your IO role can't send test messages.";
+    if (!(g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId'])) return "ProofSet couldn't read this campaign's active variation.";
+    return '';
+  }
+  async function sendTestEmail(campaignId, emails, receiveAs) {
+    const g = store() && store().getters;
+    const variation = Number(g && g['EMAIL_LOCALIZATION_STORE/getActiveVariationId']);
+    if (!variation) throw new Error("ProofSet couldn't read this campaign's active variation.");
+    const body = { email: emails.join(', '), variation };
+    if (receiveAs) body.receiveAs = receiveAs;
+    const { status, json } = await api(`/newsletter/${encodeURIComponent(campaignId)}/test-campaign`, { method: 'POST', body: JSON.stringify(body) });
+    if (status !== 200 || !json || json.status !== 'success') throw new Error((json && json.message) || `The test could not be sent (HTTP ${status}).`);
+    return json.message || 'Your test message has been sent successfully.';
+  }
   function readRecipientRule() {
     for (const vm of vueVms()) {
       const qd = vm.$data && vm.$data.queryDescriptions;
@@ -753,6 +801,28 @@
   .ps-tip.tip-r::after{left:auto;right:0;transform:translateY(-2px)}
   .ps-tip.tip-r:hover::after{transform:translateY(0)}
   .ps-tipwrap{display:inline-flex}
+  /* Send test panel, under the popup's icons. */
+  .ps-tback{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(17,24,39,.35)}
+  .ps-tback[hidden]{display:none}
+  .ps-tpanel{width:min(440px,100%);box-sizing:border-box;padding:18px;background:#fff;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:13px;color:#2c3546}
+  .ps-th{font-size:17px;font-weight:600;margin-bottom:4px}
+  .ps-tas{color:#656f85;margin-bottom:10px;line-height:1.4}
+  .ps-tlbl{display:block;font-size:12px;font-weight:600;margin-bottom:4px}.ps-tlbl span{font-weight:400;color:#656f85}
+  .ps-tchips{display:flex;flex-wrap:wrap;gap:6px;min-height:36px;max-height:120px;overflow:auto;padding:5px;border:1px solid #c9d0d9;border-radius:4px;box-sizing:border-box;cursor:text}
+  .ps-tchips:focus-within{border-color:#0a2ecc;box-shadow:0 0 0 2px #dae1fb}
+  .ps-tchips input{flex:1 1 140px;min-width:120px;border:0;outline:0;font:inherit;padding:3px 2px;color:#2c3546;background:transparent}
+  .ps-tchip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 4px 2px 8px;border:1px solid #b7c3f7;border-radius:4px;background:#eef1fd;color:#0a2ecc;font-size:12px}
+  .ps-tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-tchip button{border:0;background:none;padding:0 2px;color:inherit;font-size:14px;line-height:1;cursor:pointer}
+  .ps-tchip.bad{border-color:#f5b5b5;background:#fee2e2;color:#b91c1c}
+  .ps-tauth{display:flex;align-items:center;gap:6px;margin:10px 0 4px;cursor:pointer}
+  .ps-tnote{font-size:11px;color:#8a93a5}
+  .ps-tstatus{margin-top:8px;font-size:12px;line-height:1.4}.ps-tstatus:empty{display:none}
+  .ps-tstatus.ok{color:#047857}.ps-tstatus.err{color:#b91c1c}.ps-tstatus.warn{color:#92400e}
+  .ps-tstatus .ps-link{font-size:12px;margin-left:2px}
+  .ps-tfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  .ps-tfoot .ps-b{height:32px;font-size:13px}
+  .ps-tfoot .ps-b:disabled{opacity:.5;cursor:not-allowed}
   .ps-mb iframe{display:block;margin:0 auto;border:0;background:#fff}
   @media (max-width:768px){
     #ps-drawer{width:100vw;padding:16px}
@@ -767,7 +837,8 @@
     .ps-empty{padding:28px 16px}
     #ps-zoom{padding:8px}
   }
-  #ps-toast{position:fixed;left:24px;bottom:24px;background:#0a2ecc;color:#fff;padding:10px 14px;border-radius:6px;z-index:2147483002;font-size:13px}
+  #ps-toast{position:fixed;left:24px;bottom:24px;max-width:min(520px,calc(100vw - 48px));background:#0a2ecc;color:#fff;padding:10px 14px;border-radius:6px;z-index:2147483002;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:13px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.2);word-break:break-word}
+  #ps-toast.ok{background:#047857}
   `;
 
   function injectCss() {
@@ -778,14 +849,16 @@
     document.head.appendChild(s);
   }
 
-  function toast(msg) {
+  function toast(msg, kind = '') {
     injectCss();
     document.getElementById('ps-toast')?.remove();
     const t = document.createElement('div');
     t.id = 'ps-toast';
+    t.className = kind;
+    t.setAttribute('role', 'status');
     t.textContent = msg;
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 3500);
+    setTimeout(() => t.remove(), 5000);
   }
 
   /* ---------------- update notice ---------------- */
@@ -1453,7 +1526,7 @@
                 <span class="ps-igrp" role="group" aria-label="Preview width">
                   <button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button>
                 </span>
-                <span class="ps-tipwrap ps-tip tip-r" data-tip="Send test message (coming soon)"><button type="button" class="ps-ibtn" disabled aria-label="Send test message, coming soon">${ioIcon('line-architect-test-journey')}</button></span>
+                <span class="ps-tipwrap ps-tip tip-r ps-mtestwrap" data-tip="Send test message"><button type="button" class="ps-ibtn ps-mtest" aria-haspopup="dialog" aria-expanded="false" aria-label="Send test message">${ioIcon('line-architect-test-journey')}</button></span>
                 <a class="ps-ibtn ps-mopen ps-tip tip-r" target="_blank" rel="noopener" data-tip="Open in new tab" aria-label="Open in new tab">${ioIcon('line-export')}</a>
               </div>
             </div>
@@ -1467,6 +1540,16 @@
             </div>
           </div>
           <div class="ps-mb"><div class="ps-mslide"></div></div>
+          <div class="ps-tback" hidden><div class="ps-tpanel" role="dialog" aria-modal="true" aria-label="Send a test email of this proof">
+              <div class="ps-th">Send a test email</div>
+              <div class="ps-tas"></div>
+              <label class="ps-tlbl" for="ps-tinput">Email addresses <span>(up to ${TEST_MAX})</span></label>
+              <div class="ps-tchips"><input id="ps-tinput" type="email" autocomplete="off" placeholder="Type an address and press Enter"></div>
+              <label class="ps-tauth"><input type="checkbox" class="ps-tok"> Authorized to send to the added email addresses</label>
+              <div class="ps-tnote">IO sends the campaign's saved design, as a test message.</div>
+              <div class="ps-tstatus" role="status" aria-live="polite"></div>
+              <div class="ps-tfoot"><button type="button" class="ps-b sec ps-tcancel">Cancel</button><button type="button" class="ps-b ps-tsend">Send test email</button></div>
+            </div></div>
         </div>`;
       const q = (sel) => z.querySelector(sel);
       const slide = q('.ps-mslide');
@@ -1504,6 +1587,7 @@
         q('[data-nav="1"]').disabled = idx === list.length - 1;
         q('.ps-mchips').innerHTML = `<span class="kb">${kb(r.bytes || 0)} KB</span>${card.querySelector('.ps-ver').innerHTML}${card.querySelector('.ps-flags').innerHTML}`;
         q('.ps-mopen').href = proofBlobUrl(r.html);
+        paintTestAs();
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
         slide.innerHTML = `<div class="ps-mframe"><iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe></div>`;
         ifr = slide.querySelector('iframe');
@@ -1539,7 +1623,10 @@
       const drawerEl = document.getElementById('ps-drawer');
       const close = () => { z.remove(); unlockScroll(drawerEl); document.removeEventListener('keydown', onKey); };
       const onKey = (e) => {
-        if (e.key === 'Escape') close();
+        const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+        if (e.key === 'Escape') { if (!q('.ps-tback').hidden) { e.preventDefault(); if (!sending) showTestPanel(false); } else close(); }
+        else if (!q('.ps-tback').hidden) return; // the test dialog is on top: no sliding behind it
+        else if (typing) return; // arrows move the caret while typing addresses
         else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
         else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
       };
@@ -1556,6 +1643,113 @@
           layout();
         };
       });
+
+      /* Send test: recipients as chips, IO's authorization tick, one send per click. */
+      const tp = q('.ps-tback');
+      const tInput = q('#ps-tinput');
+      let recipients = (lastTestRecipients || ioRememberedRecipients()).slice();
+      let sending = false;
+      const curResult = () => list[idx]._psResult;
+      // Profile the test is personalized as: the proof's customer, or none (IO's Anonymous) for the test profile
+      // and for listed addresses that have no IO profile.
+      const receiveAsFor = (r) => (r.user.dummy ? '' : r.user.insiderId || r.profileId || '');
+      function paintTestAs() {
+        if (typeof tp === 'undefined' || !tp || tp.hidden) return;
+        const r = curResult();
+        const pid = receiveAsFor(r);
+        q('.ps-tas').innerHTML = pid
+          ? `Personalized as <b>${esc(r.user.label)}</b> (this proof's customer).`
+          : `<b>${esc(r.user.label)}</b> has no IO profile, so IO sends it without personalization (Anonymous).`;
+      }
+      const tStatus = (msg, kind) => { const el = q('.ps-tstatus'); el.className = 'ps-tstatus' + (kind ? ' ' + kind : ''); el.innerHTML = msg || ''; };
+      function paintChips() {
+        q('.ps-tchips').querySelectorAll('.ps-tchip').forEach((c) => c.remove());
+        recipients.forEach((em, i) => {
+          const c = document.createElement('span');
+          c.className = 'ps-tchip' + (EMAIL_RE.test(em) ? '' : ' bad');
+          c.innerHTML = `<span>${esc(em)}</span><button type="button" aria-label="Remove ${esc(em)}">&times;</button>`;
+          c.querySelector('button').onclick = () => { recipients.splice(i, 1); paintChips(); tInput.focus(); };
+          q('.ps-tchips').insertBefore(c, tInput);
+        });
+        tInput.disabled = recipients.length >= TEST_MAX || sending;
+        tInput.placeholder = recipients.length >= TEST_MAX ? `Maximum ${TEST_MAX} addresses` : recipients.length ? '' : 'Type an address and press Enter';
+        paintSendState();
+      }
+      function addFromInput() {
+        const parts = tInput.value.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+        tInput.value = '';
+        parts.forEach((x) => { const em = x.toLowerCase(); if (recipients.length < TEST_MAX && !recipients.includes(em)) recipients.push(em); });
+        paintChips();
+      }
+      function paintSendState() {
+        const bad = recipients.some((em) => !EMAIL_RE.test(em));
+        q('.ps-tsend').disabled = sending || !recipients.length || bad || !q('.ps-tok').checked;
+        const st = q('.ps-tstatus');
+        if (!sending && bad) tStatus('Remove or fix the addresses marked in red.', 'err');
+        else if (st.dataset.fix) tStatus('');
+        st.dataset.fix = bad ? '1' : '';
+      }
+      function showTestPanel(show) {
+        tp.hidden = !show;
+        q('.ps-mtest').setAttribute('aria-expanded', String(show));
+        q('.ps-mtest').classList.toggle('on', show);
+        if (show) {
+          const blocked = testSendBlockedReason();
+          tStatus(blocked ? esc(blocked) : '', blocked ? 'err' : '');
+          q('.ps-tok').checked = false; // IO asks for this every time; so does ProofSet
+          paintTestAs();
+          paintChips();
+          if (blocked) q('.ps-tsend').disabled = true;
+          setTimeout(() => tInput.focus(), 0);
+        }
+      }
+      q('.ps-mtest').onclick = () => showTestPanel(tp.hidden);
+      q('.ps-tcancel').onclick = () => showTestPanel(false);
+      tp.addEventListener('click', (e) => { if (e.target === tp && !sending) showTestPanel(false); }); // backdrop: closes only this dialog
+      q('.ps-tok').onchange = paintSendState;
+      tInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ',' || e.key === ';' || (e.key === 'Tab' && tInput.value.trim())) { e.preventDefault(); addFromInput(); }
+        else if (e.key === 'Backspace' && !tInput.value && recipients.length) { recipients.pop(); paintChips(); }
+      });
+      tInput.addEventListener('paste', () => setTimeout(addFromInput, 0));
+      tInput.addEventListener('blur', () => { if (tInput.value.trim()) addFromInput(); });
+      q('.ps-tchips').addEventListener('mousedown', (e) => { if (e.target === q('.ps-tchips')) { e.preventDefault(); tInput.focus(); } });
+      async function doSend(saveFirst) {
+        const blocked = testSendBlockedReason();
+        if (blocked) { tStatus(esc(blocked), 'err'); return; }
+        if (tInput.value.trim()) addFromInput();
+        if (!recipients.length || recipients.some((em) => !EMAIL_RE.test(em)) || !q('.ps-tok').checked) { paintSendState(); return; }
+        if (!saveFirst && designHasUnsavedChanges()) {
+          tStatus('This design has unsaved changes, and IO sends the <b>saved</b> design. Save it first, then send. '
+            + '<button type="button" class="ps-link ps-tsave">Save in IO and send</button>', 'warn');
+          q('.ps-tsave').onclick = () => doSend(true);
+          return;
+        }
+        const r = curResult();
+        sending = true; paintChips();
+        q('.ps-tsend').textContent = 'Sending…';
+        q('.ps-tcancel').disabled = true;
+        tStatus(saveFirst ? 'Saving the design in IO…' : '');
+        try {
+          if (saveFirst) await saveDesignInIO();
+          tStatus('Sending…');
+          await sendTestEmail(campaignInfo().id, recipients, receiveAsFor(r));
+          lastTestRecipients = recipients.slice();
+          // Success: close this dialog, keep the proof popup open, confirm in a toast.
+          const shown = recipients.length > 3 ? `${recipients.slice(0, 3).join(', ')} and ${recipients.length - 3} more` : recipients.join(', ');
+          sending = false;
+          showTestPanel(false);
+          toast(`Test email sent successfully on ${shown}`, 'ok');
+        } catch (e) {
+          tStatus(esc(e.message), 'err');
+        } finally {
+          sending = false;
+          q('.ps-tsend').textContent = 'Send test email';
+          q('.ps-tcancel').disabled = false;
+          paintChips();
+        }
+      }
+      q('.ps-tsend').onclick = () => doSend(false);
 
       document.body.appendChild(z);
       lockScroll(drawerEl); // the proof grid behind the popup stays put
