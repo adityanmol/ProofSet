@@ -1,5 +1,12 @@
 # Changelog
 
+## Pre-prod 1.2.11
+
+- Proof page header: "by Proofly" and the version are centred under the ProofSet logo; the campaign name is larger (1.6em).
+- Share: IO link icon on the button; an "x" closes the popover; Copy now changes to a green "Copied" with a check (and a "Link copied" tooltip), then back to "Copy".
+- Visit campaign: IO icon, and it opens the campaign in a new tab (the proof page stays open).
+- "Proof for <customer>" on the left links to the customer's IO profile; the separate customer box on the right is gone, so the email isn't repeated. The personalization / saved-design note moved under the subject. The right side now holds only Send test email.
+
 ## Pre-prod 1.2.10
 
 - Campaign name (from IO) above "Proof for ..." in the proof popup, and next to the ProofSet logo on the proof page.

@@ -842,9 +842,19 @@
   #ps-page{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#f7f8fa;font-family:Figtree,system-ui,-apple-system,sans-serif;color:#2c3546}
   .ps-ph{display:flex;align-items:center;gap:24px;padding:14px 28px;background:#fff;border-bottom:1px solid #e1e5ea;flex:none}
   .ps-ph .ps-logo{font-size:26px}
-  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-pbrand{display:inline-flex;flex-direction:column;align-items:center;gap:1px;flex:none}
+  .ps-pbrand .ps-by{justify-content:center}
+  .ps-pver{font-size:9px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#656f85}
+  .ps-ptitle{flex:1;min-width:0;padding-left:24px;border-left:1px solid #e1e5ea;font-size:1.6em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .ps-pacts{display:flex;align-items:center;gap:10px;flex:none}
-  .ps-pacts .ps-b{height:36px;display:inline-flex;align-items:center;text-decoration:none;box-sizing:border-box}
+  .ps-pacts .ps-b{height:36px;display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-sizing:border-box}
+  .ps-b .icon{flex:none}
+  .ps-sharehd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .ps-shareclose{border:0;background:none;padding:2px;margin:-4px -4px 0 0;color:#656f85;cursor:pointer;border-radius:4px;display:inline-flex}
+  .ps-shareclose:hover{background:#f1f3f6;color:#2c3546}
+  .ps-copy{display:inline-flex;align-items:center;gap:5px;transition:background .15s ease,transform .08s ease}
+  .ps-copy:active{transform:scale(.96)}
+  .ps-sharerow .ps-copy.done,.ps-sharerow .ps-copy.done:hover:not(:disabled){background:#047857;border-color:#047857;color:#fff}
   .ps-share{position:relative}
   .ps-sharepop{position:absolute;top:calc(100% + 8px);right:0;z-index:5;width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:14px;background:#fff;border:1px solid #e1e5ea;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.15);font-size:13px}
   .ps-sharepop[hidden]{display:none}
@@ -854,7 +864,9 @@
   .ps-shareurl{flex:1;min-width:0;height:32px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font:12px/1 ui-monospace,Menlo,monospace;color:#2c3546;background:#f7f8fa}
   .ps-sharerow .ps-b{height:32px;font-size:13px}
   .ps-tip.show-tip::after{opacity:1;transform:translateY(0)}
-  .ps-pfor{margin:0 0 8px;font-size:18px;font-weight:600;color:#2c3546}
+  .ps-pfor{margin:0 0 4px;font-size:18px;font-weight:600;color:#2c3546}
+  .ps-pfor a{color:#0a2ecc;text-decoration:none}.ps-pfor a:hover{text-decoration:underline}
+  .ps-pmeta .ps-pnote{margin:8px 0 0}
   .ps-pbody{flex:1;min-height:0;display:flex;gap:24px;padding:24px 28px;overflow:auto;box-sizing:border-box}
   .ps-pbody > .ps-empty{flex:1;align-self:flex-start;background:#fff}
   .ps-pleft{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
@@ -867,6 +879,7 @@
   .ps-pcust{font-size:16px;font-weight:600;margin-bottom:6px}.ps-pcust a{color:#0a2ecc;text-decoration:none}.ps-pcust a:hover{text-decoration:underline}
   .ps-pnote{font-size:12px;color:#656f85;line-height:1.45;margin-top:4px}
   .ps-pside .ps-tpanel{width:auto;box-shadow:none;border:1px solid #e1e5ea;border-radius:6px}
+  .ps-pside .ps-tas{display:none} /* the customer is already named on the left */
   @media (max-width:960px){.ps-pbody{flex-direction:column}.ps-pside{flex:none;position:static;align-self:stretch}.ps-ph{padding:12px 16px;gap:12px}.ps-pbody{padding:16px}}
   /* Send test panel, under the popup's icons. */
   .ps-tback{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(17,24,39,.35)}
@@ -1098,27 +1111,22 @@
     const el = document.createElement('div');
     el.id = 'ps-page';
     el.innerHTML = `<header class="ps-ph">
-        <div class="ps-brand"><h2 class="ps-logo">ProofSet<sup class="ps-vtag">v${VERSION}${IS_PROD ? '' : ' \u00b7 pre-prod'}</sup></h2><div class="ps-brand-sub"><span class="ps-by">by ${PROOFLY_LOGO}</span></div></div>
+        <div class="ps-pbrand"><h2 class="ps-logo">ProofSet</h2><span class="ps-by">by ${PROOFLY_LOGO}</span><span class="ps-pver">v${VERSION}${IS_PROD ? '' : ' \u00b7 pre-prod'}</span></div>
         <div class="ps-ptitle"></div>
         <div class="ps-pacts">
           <div class="ps-share">
-            <button type="button" class="ps-b sec ps-sharebtn" aria-haspopup="dialog" aria-expanded="false" hidden>Share</button>
+            <button type="button" class="ps-b sec ps-sharebtn" aria-haspopup="dialog" aria-expanded="false" hidden>${ioIcon('line-test-link', 18)}<span>Share</span></button>
             <div class="ps-sharepop" role="dialog" aria-label="Share this proof" hidden>
-              <div class="ps-sharet">Share this proof</div>
+              <div class="ps-sharehd"><div class="ps-sharet">Share this proof</div><button type="button" class="ps-shareclose" aria-label="Close">${ioIcon('line-close-netural', 18)}</button></div>
               <div class="ps-sharen">For IO users only: the link opens for people with IO access to this panel and ProofSet installed.</div>
-              <div class="ps-sharerow"><input class="ps-shareurl" readonly aria-label="Proof link"><button type="button" class="ps-b ps-copy">Copy</button></div>
+              <div class="ps-sharerow"><input class="ps-shareurl" readonly aria-label="Proof link"><button type="button" class="ps-b ps-copy">${ioIcon('line-copy', 16)}<span>Copy</span></button></div>
             </div>
           </div>
-          <a class="ps-b sec ps-pback" href="${esc(location.pathname + location.search)}">Visit campaign</a>
+          <a class="ps-b sec ps-pback" href="${esc(location.pathname + location.search)}" target="_blank" rel="noopener">${ioIcon('line-export', 18)}<span>Visit campaign</span></a>
         </div>
       </header>
       <div class="ps-pbody"><div class="ps-empty ps-busy"><div class="ps-spin"></div><div class="ps-stage">Loading the proof…</div><div class="ps-fun">Waiting for the campaign's saved design to load in IO.</div></div></div>`;
-    // Visit campaign: the campaign's own Design step in this tab (ctrl / cmd-click still opens a new tab).
-    el.querySelector('.ps-pback').addEventListener('click', (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-      e.preventDefault();
-      closeProofPage();
-    });
+    // Visit campaign: opens the campaign's Design step in a new tab; this proof page stays as it is.
     document.body.appendChild(el);
     lockPage();
     return el;
@@ -1155,6 +1163,7 @@
     btn.hidden = false;
     const show = (on) => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) el.querySelector('.ps-shareurl').select(); };
     btn.onclick = () => show(pop.hidden);
+    el.querySelector('.ps-shareclose').onclick = () => { show(false); btn.focus(); };
     el.addEventListener('mousedown', (e) => { if (!pop.hidden && !e.target.closest('.ps-share')) show(false); });
     el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { show(false); btn.focus(); } });
     window.addEventListener('blur', () => { if (!pop.hidden && document.activeElement && document.activeElement.tagName === 'IFRAME') show(false); }); // click into the email
@@ -1165,10 +1174,15 @@
       try { await navigator.clipboard.writeText(inp.value); ok = true; } catch (e) {
         try { inp.select(); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
       }
-      copyBtn.dataset.tip = ok ? 'Copied' : 'Press Ctrl / Cmd + C to copy';
+      // Visible click feedback: the button itself turns into "Copied" with a check, then back to "Copy".
+      copyBtn.dataset.tip = ok ? 'Link copied' : 'Press Ctrl / Cmd + C to copy';
       copyBtn.classList.add('ps-tip', 'tip-r', 'show-tip');
+      if (ok) { copyBtn.classList.add('done'); copyBtn.innerHTML = `${ioIcon('line-check-netural', 16)}<span>Copied</span>`; }
       clearTimeout(copyBtn._t);
-      copyBtn._t = setTimeout(() => copyBtn.classList.remove('show-tip'), 1500);
+      copyBtn._t = setTimeout(() => {
+        copyBtn.classList.remove('show-tip', 'done');
+        copyBtn.innerHTML = `${ioIcon('line-copy', 16)}<span>Copy</span>`;
+      }, 1800);
     };
   }
   async function renderProofPage(req) {
@@ -1190,21 +1204,16 @@
     el.querySelector('.ps-pbody').innerHTML = `
       <section class="ps-pleft">
         <div class="ps-pmeta">
-          <h3 class="ps-pfor">Proof for ${esc(user.label)}</h3>
+          <h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
           <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
+          <div class="ps-pnote">${pid ? "Personalized with this customer's data" : 'Test profile, shown without personalization'}. Shows the campaign's <b>saved</b> design${activeV ? ` (variation ${esc(activeV)})` : ''}, the same one a test email sends.</div>
           <div class="ps-prow"><div class="ps-mchips"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
             <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
         </div>
         ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
         <div class="ps-pframe"><div class="ps-mframe"><iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe></div></div>
       </section>
-      <aside class="ps-pside">
-        <div class="ps-pcard">
-          <div class="ps-pcust">${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</div>
-          <div class="ps-pnote">${pid ? "Personalized with this customer's data." : 'Test profile: shown without personalization.'}</div>
-          <div class="ps-pnote">Shows the campaign's <b>saved</b> design${activeV ? ` (variation ${esc(activeV)})` : ''}, the same one a test email sends.</div>
-        </div>
-      </aside>`;
+      <aside class="ps-pside"></aside>`;
     // The email: same safe display as the popup (no scripts, trackers neutralized).
     const ifr = el.querySelector('iframe');
     let mode = 'desktop';
