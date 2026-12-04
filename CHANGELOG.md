@@ -1,5 +1,14 @@
 # Changelog
 
+## Pre-prod 1.2.9
+
+- "Open in new tab" in the proof popup now opens a full **proof page**: the campaign's own IO Design address with the proof after a '#' (`#proofset=1&p=<Profile ID>&l=<masked email>&v=<variation>`). ProofSet shows the proof on the left (subject, preheader, size, flags, Desktop / Mobile) and, on the right, the customer (linked to their IO profile) and the Send test email form (same as the popup; the toast confirms, the page stays open).
+- Nothing is stored anywhere: the new tab loads the campaign under the viewer's own IO login and renders the proof again from the **saved** design, which is exactly what a test sends. The page says so, and warns if IO opened a different variation than the link was made for.
+- Works for anyone with IO access to the panel and ProofSet installed; the link survives reloads and can be shared with them. Without ProofSet it is just the campaign's Design step. "Back to campaign" closes the page and clears the '#' part.
+- If IO sends a logged-out viewer to its login first, the request is kept in that browser tab for 15 minutes and the page opens once the campaign loads.
+- Test profile links show the proof without personalization; a listed address with no IO profile still opens the static view.
+- The Send test form is now shared by the popup dialog and the proof page.
+
 ## Production 1.1.0 (= pre-prod 1.2.8)
 
 - Send test email from the proof popup: recipients (up to 15), IO's authorization tick, personalized as the proof's customer, same request as IO's own Save and Send; success toast, the proof stays open.
