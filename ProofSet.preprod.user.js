@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.11
+// @version      1.2.12
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.11';
+  const VERSION = '1.2.12';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -602,6 +602,9 @@
 
   // The width an email template is built at: the widest table width declared in its HTML
   // (width="700", width:700px or max-width:700px), between 320 and 1400px. Defaults to 600.
+  // Scrollbars hidden inside the displayed email (it still scrolls); used for the popup and the proof page.
+  const NO_SCROLLBAR_CSS = '<style data-ps>html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>';
+  const withHiddenScrollbars = (html) => (/<\/head>/i.test(html) ? html.replace(/<\/head>/i, NO_SCROLLBAR_CSS + '</head>') : NO_SCROLLBAR_CSS + html);
   function builtWidth(html) {
     let w = 0;
     const take = (v) => { const n = parseInt(v, 10); if (n >= 320 && n <= 1400 && n > w) w = n; };
@@ -840,6 +843,9 @@
   .ps-tip.tip-r::after{left:auto;right:0;transform:translateY(-2px)}
   .ps-tip.tip-r:hover::after{transform:translateY(0)}
   .ps-tipwrap{display:inline-flex}
+  /* Mobile view: scrolling stays, scrollbars hidden. */
+  #ps-zoom.is-mobile .ps-mb,#ps-page.is-mobile .ps-pframe,#ps-page.is-mobile .ps-pbody{scrollbar-width:none;-ms-overflow-style:none}
+  #ps-zoom.is-mobile .ps-mb::-webkit-scrollbar,#ps-page.is-mobile .ps-pframe::-webkit-scrollbar,#ps-page.is-mobile .ps-pbody::-webkit-scrollbar{display:none;width:0;height:0}
   /* Proof page (new tab): proof on the left, customer + Send test on the right. */
   #ps-page{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#f7f8fa;font-family:Figtree,system-ui,-apple-system,sans-serif;color:#2c3546}
   .ps-ph{display:flex;align-items:center;gap:24px;padding:14px 28px;background:#fff;border-bottom:1px solid #e1e5ea;flex:none}
@@ -919,8 +925,14 @@
     .ps-empty{padding:28px 16px}
     #ps-zoom{padding:8px}
   }
-  #ps-toast{position:fixed;left:24px;bottom:24px;max-width:min(520px,calc(100vw - 48px));background:#0a2ecc;color:#fff;padding:10px 14px;border-radius:6px;z-index:2147483002;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:13px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.2);word-break:break-word}
-  #ps-toast.ok{background:#047857}
+  #ps-toast{position:fixed;right:24px;bottom:24px;display:flex;align-items:center;gap:12px;max-width:min(560px,calc(100vw - 48px));box-sizing:border-box;padding:14px 16px 14px 18px;background:#fff;color:#2c3546;border-left:4px solid #1f8f4e;border-radius:4px;box-shadow:0 4px 16px rgba(44,53,70,.18);z-index:2147483002;font-family:Figtree,system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.4;word-break:break-word;animation:ps-toast-in .2s ease-out}
+  #ps-toast .ps-ticon{display:inline-flex;flex:none;color:#1f8f4e}
+  #ps-toast .ps-tmsg{flex:1;min-width:0}
+  #ps-toast .ps-tx{display:inline-flex;flex:none;border:0;background:none;padding:2px;margin-left:8px;color:#2c3546;cursor:pointer;border-radius:4px}
+  #ps-toast .ps-tx:hover{background:#f1f3f6}
+  #ps-toast.err{border-left-color:#d92d20}#ps-toast.err .ps-ticon{color:#d92d20}
+  #ps-toast.info{border-left-color:#0a2ecc}#ps-toast.info .ps-ticon{color:#0a2ecc}
+  @keyframes ps-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   `;
 
   function injectCss() {
@@ -931,16 +943,20 @@
     document.head.appendChild(s);
   }
 
-  function toast(msg, kind = '') {
+  // IO-style toast (white card, coloured left edge and icon, close button), bottom right.
+  function toast(msg, kind = 'ok') {
     injectCss();
     document.getElementById('ps-toast')?.remove();
     const t = document.createElement('div');
     t.id = 'ps-toast';
     t.className = kind;
-    t.setAttribute('role', 'status');
-    t.textContent = msg;
+    t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+    const icon = kind === 'err' ? 'line-close-circle' : 'filled-check-circle';
+    t.innerHTML = `<span class="ps-ticon">${ioIcon(icon, 22)}</span><span class="ps-tmsg"></span><button type="button" class="ps-tx" aria-label="Close">${ioIcon('line-close-netural', 20)}</button>`;
+    t.querySelector('.ps-tmsg').textContent = msg;
+    t.querySelector('.ps-tx').onclick = () => t.remove();
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 5000);
+    setTimeout(() => t.remove(), 6000);
   }
 
   /* ---------------- send test form (popup dialog and proof page) ---------------- */
@@ -1208,7 +1224,6 @@
         <div class="ps-pmeta">
           <h3 class="ps-pfor">Proof for ${pid ? `<a href="${profileUrl(pid)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(user.label)}</a>` : `<span class="ps-tip" data-tip="Test InsiderOne Profile">${esc(user.label)}</span>`}</h3>
           <div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}
-          <div class="ps-pnote">${pid ? "Personalized with this customer's data" : 'Test profile, shown without personalization'}. Shows the campaign's <b>saved</b> design${activeV ? ` (variation ${esc(activeV)})` : ''}, the same one a test email sends.</div>
           <div class="ps-prow"><div class="ps-mchips"><span>Estimated size: <span class="kb">${kb(r.bytes || 0)} KB</span></span>${flags.map((f) => `<span class="ps-flag ${f.level}">${esc(f.text)}</span>`).join('')}</div>
             <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
         </div>
@@ -1224,9 +1239,9 @@
     const layout = () => { ifr.style.width = (mode === 'mobile' ? 375 : natural.w) + 'px'; ifr.style.height = natural.h + 'px'; };
     layout();
     watchSize(ifr, (sz) => { if (mode === 'desktop' && sz.w > natural.w) natural.w = Math.min(sz.w, 1400); natural.h = sz.h; layout(); });
-    ifr.srcdoc = prepareForDisplay(r.html).html;
+    ifr.srcdoc = withHiddenScrollbars(prepareForDisplay(r.html).html);
     const wBtns = [...el.querySelectorAll('[data-w]')];
-    wBtns.forEach((b) => { b.onclick = () => { mode = b.dataset.w; if (mode === 'desktop') natural.w = builtW; wBtns.forEach((x) => x.classList.toggle('on', x === b)); layout(); }; });
+    wBtns.forEach((b) => { b.onclick = () => { mode = b.dataset.w; if (mode === 'desktop') natural.w = builtW; el.classList.toggle('is-mobile', mode === 'mobile'); wBtns.forEach((x) => x.classList.toggle('on', x === b)); layout(); }; });
     // Send test, in the side panel.
     const form = createTestForm({ getResult: () => r });
     el.querySelector('.ps-pside').appendChild(form.el);
@@ -1969,7 +1984,7 @@
           natural.h = sz.h;
           layout();
         });
-        ifr.srcdoc = prepareForDisplay(r.html).html;
+        ifr.srcdoc = withHiddenScrollbars(prepareForDisplay(r.html).html);
         q('.ps-mb').scrollTop = 0;
       };
 
@@ -2006,6 +2021,7 @@
       wBtns.forEach((b) => {
         b.onclick = () => {
           mode = b.dataset.w;
+          z.classList.toggle('is-mobile', mode === 'mobile');
           if (mode === 'desktop') natural.w = builtW;
           wBtns.forEach((x) => x.classList.toggle('on', x === b));
           layout();

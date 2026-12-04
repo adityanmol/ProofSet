@@ -1,5 +1,11 @@
 # Changelog
 
+## Pre-prod 1.2.12
+
+- Toasts now look like IO's own: white card at the bottom right, green left edge, green check icon (IO icon set), dark text and a close "x". They close by themselves after 6 seconds.
+- Proof page: removed the "Personalized with this customer's data. Shows the campaign's saved design ..." note.
+- Mobile view (popup and proof page): scrollbars are hidden while scrolling still works.
+
 ## Pre-prod 1.2.11
 
 - Proof page header: "by Proofly" and the version are centred under the ProofSet logo; the campaign name is larger (1.6em).
