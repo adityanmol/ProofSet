@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.13
+
+- Send test: while sending, only the button says "Sending…" (the extra "Sending…" line under the form is gone).
+- Mobile view (popup and proof page) is shown inside a modern phone drawn in CSS: rounded bezel with side buttons, Dynamic Island, status bar (9:41, signal, Wi-Fi, battery) and home indicator. The email (375px wide) scrolls inside the phone's screen with no visible scrollbar; the phone is sized to fit the space available. Desktop view is unchanged.
+
 ## Pre-prod 1.2.12
 
 - Toasts now look like IO's own: white card at the bottom right, green left edge, green check icon (IO icon set), dark text and a close "x". They close by themselves after 6 seconds.

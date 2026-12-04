@@ -600,6 +600,17 @@
 
   // The width an email template is built at: the widest table width declared in its HTML
   // (width="700", width:700px or max-width:700px), between 320 and 1400px. Defaults to 600.
+  // Mobile view is drawn as a phone (CSS only): bezel, Dynamic Island, status bar, home indicator.
+  // The email iframe always sits inside this wrapper (moving an iframe would reload it); in Desktop view
+  // the wrapper has no styling and the phone parts are hidden.
+  const PHONE_STATUS_ICONS = '<svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg>'
+    + '<svg width="16" height="11" viewBox="0 0 16 11" aria-hidden="true"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.1-1.2A10.2 10.2 0 0 0 8 .6 10.2 10.2 0 0 0 .9 3.4L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.3c1.4 0 2.7.5 3.7 1.4l1.1-1.2A7.1 7.1 0 0 0 8 3.9a7.1 7.1 0 0 0-4.8 1.8l1.1 1.2A5.5 5.5 0 0 1 8 5.5Zm0 3.3c.6 0 1.1.2 1.5.6L8 11 6.5 9.4c.4-.4.9-.6 1.5-.6Z"/></svg>'
+    + '<span class="ps-batt" aria-hidden="true"><span></span></span>';
+  const phoneWrap = (inner) => `<div class="ps-dev"><div class="ps-dev-screen"><div class="ps-dev-status"><span class="ps-dev-time">9:41</span><span class="ps-dev-island"></span><span class="ps-dev-icons">${PHONE_STATUS_ICONS}</span></div>${inner}<div class="ps-dev-home"></div></div></div>`;
+  const PHONE_STATUS_H = 50;
+  // Screen height that fits the space available (between a small phone and a large one).
+  const phoneScreenH = (availPx) => Math.max(460, Math.min(780, Math.floor(availPx)));
+
   // Scrollbars hidden inside the displayed email (it still scrolls); used for the popup and the proof page.
   const NO_SCROLLBAR_CSS = '<style data-ps>html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}</style>';
   const withHiddenScrollbars = (html) => (/<\/head>/i.test(html) ? html.replace(/<\/head>/i, NO_SCROLLBAR_CSS + '</head>') : NO_SCROLLBAR_CSS + html);
@@ -841,6 +852,23 @@
   .ps-tip.tip-r::after{left:auto;right:0;transform:translateY(-2px)}
   .ps-tip.tip-r:hover::after{transform:translateY(0)}
   .ps-tipwrap{display:inline-flex}
+  /* Phone frame (Mobile view). */
+  .ps-dev{position:relative;margin:0 auto;width:max-content}
+  .ps-dev-status,.ps-dev-home{display:none}
+  .ps-dev-screen{position:relative}
+  .is-mobile .ps-mframe{outline:0;padding:4px 0 20px;background:none;min-width:0;width:auto;overflow:visible} /* room for the phone's shadow */
+  .is-mobile .ps-dev{padding:12px;border-radius:58px;background:linear-gradient(145deg,#2b2b2e,#111113);box-shadow:inset 0 0 0 2px #3c3c40,0 0 0 1px #0b0b0c,0 14px 30px rgba(17,24,39,.22)}
+  .is-mobile .ps-dev::before{content:"";position:absolute;right:-3px;top:170px;width:3px;height:86px;border-radius:0 3px 3px 0;background:#2b2b2e}
+  .is-mobile .ps-dev::after{content:"";position:absolute;left:-3px;top:140px;width:3px;height:120px;border-radius:3px 0 0 3px;background:linear-gradient(#2b2b2e 0 40%,transparent 40% 55%,#2b2b2e 55%)}
+  .is-mobile .ps-dev-screen{border-radius:46px;overflow:hidden;background:#fff}
+  .is-mobile .ps-dev-status{display:flex;justify-content:space-between;align-items:center;height:50px;padding:0 26px 0 34px;box-sizing:border-box;background:#fff;color:#000;font:600 15px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",Figtree,sans-serif}
+  .ps-dev-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:32px;border-radius:20px;background:#000}
+  .ps-dev-icons{display:inline-flex;align-items:center;gap:6px}.ps-dev-icons svg{fill:#000}
+  .ps-batt{position:relative;display:inline-block;width:24px;height:11px;border:1.5px solid rgba(0,0,0,.4);border-radius:3.5px;box-sizing:border-box;margin-left:1px}
+  .ps-batt::after{content:"";position:absolute;right:-4px;top:2.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(0,0,0,.4)}
+  .ps-batt span{position:absolute;inset:1px;width:75%;border-radius:1.5px;background:#000}
+  .is-mobile .ps-dev-home{display:block;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(0,0,0,.82);pointer-events:none}
+  .is-mobile .ps-dev iframe{display:block;margin:0}
   /* Mobile view: scrolling stays, scrollbars hidden. */
   #ps-zoom.is-mobile .ps-mb,#ps-page.is-mobile .ps-pframe,#ps-page.is-mobile .ps-pbody{scrollbar-width:none;-ms-overflow-style:none}
   #ps-zoom.is-mobile .ps-mb::-webkit-scrollbar,#ps-page.is-mobile .ps-pframe::-webkit-scrollbar,#ps-page.is-mobile .ps-pbody::-webkit-scrollbar{display:none;width:0;height:0}
@@ -1039,10 +1067,10 @@
       sending = true; paintChips();
       q('.ps-tsend').textContent = 'Sending…';
       if (q('.ps-tcancel')) q('.ps-tcancel').disabled = true;
-      tStatus(saveFirst ? 'Saving the design in IO…' : 'Sending…');
+      tStatus(saveFirst ? 'Saving the design in IO…' : ''); // the button already says "Sending…"
       try {
         if (saveFirst) await saveDesignInIO();
-        tStatus('Sending…');
+        tStatus('');
         await sendTestEmail(campaignInfo().id, recipients, receiveAsFor(r));
         lastTestRecipients = recipients.slice();
         const shown = recipients.length > 3 ? `${recipients.slice(0, 3).join(', ')} and ${recipients.length - 3} more` : recipients.join(', ');
@@ -1226,7 +1254,7 @@
             <span class="ps-igrp" role="group" aria-label="Preview width"><button type="button" class="ps-ibtn ps-tip on" data-w="desktop" data-tip="Desktop view" aria-label="Desktop view">${ioIcon('line-desktop')}</button><button type="button" class="ps-ibtn ps-tip tip-r" data-w="mobile" data-tip="Mobile view (375px)" aria-label="Mobile view">${ioIcon('line-architect-app-push')}</button></span></div>
         </div>
         ${req.v && activeV && req.v !== activeV ? `<div class="ps-warn">This link was made for variation ${esc(req.v)}, but IO opened variation ${esc(activeV)}. The proof below is for variation ${esc(activeV)}.</div>` : ''}
-        <div class="ps-pframe"><div class="ps-mframe"><iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe></div></div>
+        <div class="ps-pframe"><div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div></div>
       </section>
       <aside class="ps-pside"></aside>`;
     // The email: same safe display as the popup (no scripts, trackers neutralized).
@@ -1234,7 +1262,18 @@
     let mode = 'desktop';
     const builtW = builtWidth(r.html);
     const natural = { w: builtW, h: 400 };
-    const layout = () => { ifr.style.width = (mode === 'mobile' ? 375 : natural.w) + 'px'; ifr.style.height = natural.h + 'px'; };
+    const layout = () => {
+      if (mode === 'mobile') {
+        const top = el.querySelector('.ps-pframe').getBoundingClientRect().top;
+        const screenH = phoneScreenH(window.innerHeight - top - 32 - 24 - 24 - 24);
+        ifr.style.width = '375px';
+        ifr.style.height = (screenH - PHONE_STATUS_H) + 'px';
+      } else {
+        ifr.style.width = natural.w + 'px';
+        ifr.style.height = natural.h + 'px';
+      }
+    };
+    window.addEventListener('resize', () => { if (mode === 'mobile') layout(); });
     layout();
     watchSize(ifr, (sz) => { if (mode === 'desktop' && sz.w > natural.w) natural.w = Math.min(sz.w, 1400); natural.h = sz.h; layout(); });
     ifr.srcdoc = withHiddenScrollbars(prepareForDisplay(r.html).html);
@@ -1936,8 +1975,16 @@
       let builtW = 600;
       const layout = () => {
         if (!ifr) return;
-        ifr.style.width = (mode === 'mobile' ? MOBILE_W : natural.w) + 'px';
-        ifr.style.height = natural.h + 'px';
+        if (mode === 'mobile') {
+          // The phone fits the popup's email area; the email scrolls inside the phone's screen.
+          const mb = q('.ps-mb');
+          const screenH = phoneScreenH(mb.clientHeight - 40 - 24 - 24);
+          ifr.style.width = MOBILE_W + 'px';
+          ifr.style.height = (screenH - PHONE_STATUS_H) + 'px';
+        } else {
+          ifr.style.width = natural.w + 'px';
+          ifr.style.height = natural.h + 'px';
+        }
       };
 
       // Fills the header and the email box for proof idx.
@@ -1970,7 +2017,7 @@
         q('.ps-mopen').href = proofPageUrl(r) || proofBlobUrl(r.html);
         paintTestAs();
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
-        slide.innerHTML = `<div class="ps-mframe"><iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe></div>`;
+        slide.innerHTML = `<div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div>`;
         ifr = slide.querySelector('iframe');
         builtW = builtWidth(r.html);
         natural = { w: builtW, h: 400 };
