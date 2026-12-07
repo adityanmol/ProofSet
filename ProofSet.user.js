@@ -2082,7 +2082,7 @@
         ? `<div class="l1">Showing a test proof for <b>${TEST_EMAIL}</b> (Test InsiderOne Profile), not a real customer.</div>`
         : state.aud.type === 'emails'
           ? `<div class="l1">Here's what the email addresses in the campaign's <span class="aud">Email Address</span> rule will receive.</div>`
-          : `<div class="l1">Here's a sample of what your customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
+          : `<div class="l1">Here's a sample of what your <span class="ps-audn"></span>customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
         + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(versionNote)}`
         + (failed ? ` · ${failed} proof(s) failed.` : '') + '</div>';
 
@@ -2099,16 +2099,21 @@
           run(() => renderProofs(loadMoreUsers(ci.id, state.aud), { append: true }));
         };
         $('ps-body').appendChild(more);
-        // "Showing 8 of N customers": N from IO (static: segment count; dynamic: IO's estimated audience).
+        // Audience size from IO (static: segment count; dynamic: IO's estimated audience), shown in the
+        // top line ("your ~1.2M customers in ...") and in the footer ("Showing 16 of ~1.2M").
         const cnt = more.querySelector('.ps-count');
         const shown = users.length;
         const audNow = state.aud;
-        const fallback = () => { cnt.textContent = `Showing ${shown} of ${view.pool || view.total || shown} customers loaded from this audience`; };
-        fallback();
+        cnt.textContent = `Showing ${shown} proofs`;
         audienceSize(audNow).then((sz) => {
-          if (!sz || !cnt.isConnected || state.aud !== audNow) return;
-          const nf = new Intl.NumberFormat();
-          cnt.textContent = `Showing ${nf.format(shown)} of ${sz.exact ? '' : '~'}${nf.format(sz.n)} customers in this audience${sz.exact ? '' : ' (IO estimate)'}`;
+          if (!sz || !sz.n || state.aud !== audNow) return;
+          const full = new Intl.NumberFormat('en').format(sz.n);
+          const short = sz.exact && sz.n < 100000 ? full : new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(sz.n);
+          const label = (sz.exact ? '' : '~') + short;
+          const tip = sz.exact ? `${full} customers in this audience` : `IO's estimated audience: ${full}`;
+          if (cnt.isConnected) { cnt.textContent = `Showing ${shown} of ${label}`; cnt.title = tip; }
+          const top = $('ps-meta').querySelector('.ps-audn');
+          if (top) { top.innerHTML = `<b>${esc(label)}</b> `; top.title = tip; }
         }).catch(() => {});
       }
     }
