@@ -1,5 +1,11 @@
 # Changelog
 
+## Pre-prod 1.2.18
+
+- Design badge on each card says it once: the letter in its circle plus the count ("(A) 5 proofs"), with the full meaning on hover. Designs with a single proof use a quieter grey badge so shared designs stand out. Group by design headings keep "Design A · 5 proofs".
+- Design filter scales with the sample: chips only for designs shared by 2+ proofs, plus one "1-proof designs" chip for the rest. More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".
+- Estimated Template Size shows the average only again (the smallest-to-largest range is gone).
+
 ## Pre-prod 1.2.17: designs you can tell apart
 
 - **Design badges replace "Unique" / "Shared by N".** Each distinct email in the sample gets a letter and colour: "Design A · 3 proofs". A is the design with the most proofs; letters stay put when more proofs are loaded. Hovering a card outlines every proof with the same design and dims the rest.

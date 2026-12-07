@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.17
+// @version      1.2.18
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.17';
+  const VERSION = '1.2.18';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -899,6 +899,8 @@
   .ps-count{font-size:13px;color:#656f85}
   .ps-dz{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 3px;border-radius:12px;background:#fff;border:1px solid #fff;box-shadow:0 0 0 1px #c9d3f9;font-size:12px;font-weight:600;color:#2c3546;line-height:1;white-space:nowrap}
   .ps-dz i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:var(--dc);color:#fff;font-size:11px}
+  .ps-dz.solo{font-weight:500;color:#656f85;box-shadow:0 0 0 1px #e1e5ea}
+  .ps-dsel{height:30px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font-family:inherit;font-size:13px;color:#2c3546;background:#fff}
   .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
   .ps-dnote:empty{display:none}
   .ps-card.ps-dim{opacity:.3}
@@ -1956,6 +1958,12 @@
         d.note = bits.join(' · ');
       });
       const bySig = new Map(designs.map((d) => [d.sg, d]));
+      const rendered = sigs.filter(Boolean).length;
+      const shared = designs.filter((d) => d.n > 1);
+      const solo = designs.filter((d) => d.n === 1);
+      // Filter value: a design letter, or SOLO for every design with a single proof.
+      const SOLO = '~solo';
+      const inFilter = (d, f) => !f || (!!d && (f === SOLO ? d.n === 1 : d.letter === f));
       results.forEach((r, i) => {
         paintFlags(cards[i], flagsFor(r));
         const d = bySig.get(sigs[i]);
@@ -1964,7 +1972,7 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz" style="--dc:${d.color}" title="Proofs with the same letter show the same email (text, images, link destinations; tracking codes ignored). Hover to see them."><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text, images and link destinations; tracking codes ignored). Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
           note.textContent = d.note;
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
@@ -1992,7 +2000,7 @@
         const mode = grid._psView || 'all';
         const filter = grid._psFilter || '';
         grid.querySelectorAll('.ps-ghead,.ps-gmore').forEach((n) => n.remove());
-        items.forEach((it) => it.card.classList.toggle('ps-off', !!filter && (!it.d || it.d.letter !== filter)));
+        items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
         items.forEach((it) => it.card.classList.remove('ps-stk'));
         if (mode !== 'group') {
           items.slice().sort((a, b) => a.i - b.i).forEach((it) => grid.appendChild(it.card));
@@ -2003,7 +2011,7 @@
           const mine = items.filter((it) => it.d === d).sort((a, b) => a.i - b.i);
           const head = document.createElement('div');
           head.className = 'ps-ghead';
-          head.hidden = !!filter && d.letter !== filter;
+          head.hidden = !inFilter(d, filter);
           head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>${d.note ? `<span class="n">${esc(d.note)}</span>` : ''}`;
           grid.appendChild(head);
           const isOpen = open.has(d.letter);
@@ -2035,37 +2043,49 @@
       const chips = $('ps-dchips');
       const paintChips = () => {
         const f = grid._psFilter || '';
+        const setFilter = (v) => { grid._psFilter = v; applyView(); paintChips(); };
+        if (shared.length > 5) {
+          // Many shared designs: one dropdown instead of a long row of chips.
+          chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
+            + `<option value="">All (${proofsWord(rendered)})</option>`
+            + shared.map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
+            + (solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>1-proof designs (${solo.length})</option>` : '')
+            + '</select>';
+          chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
+          return;
+        }
         chips.innerHTML = '<span>Designs</span>'
           + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
-          + designs.map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}"><i>${d.letter}</i>x${d.n}</button>`).join('');
+          + shared.map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
+          + (solo.length ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="Designs that only one customer in this sample sees">1-proof designs x${solo.length}</button>` : '');
         chips.querySelectorAll('button').forEach((b) => {
-          const letter = b.dataset.d || '';
-          b.onclick = () => { grid._psFilter = letter && grid._psFilter !== letter ? letter : ''; applyView(); paintChips(); };
-          if (letter) { b.onmouseenter = () => highlight(letter); b.onmouseleave = () => highlight(''); }
+          const v = b.dataset.d || '';
+          b.onclick = () => setFilter(v && grid._psFilter !== v ? v : '');
+          if (v && v !== SOLO) { b.onmouseenter = () => highlight(v); b.onmouseleave = () => highlight(''); }
         });
       };
-      if (grid._psFilter && !designs.some((d) => d.letter === grid._psFilter)) grid._psFilter = '';
+      const fNow = grid._psFilter || '';
+      if (fNow && !(fNow === SOLO ? solo.length : shared.some((d) => d.letter === fNow))) grid._psFilter = '';
       applyView();
       paintSeg();
       paintChips();
-      const rendered = sigs.filter(Boolean).length;
-      sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
-      chips.hidden = view.test || rendered < 2 || designs.length < 2;
+      // Nothing to group when no design is shared: chips and the view switch stay hidden.
+      sortBox.hidden = view.test || rendered < 2 || !shared.length;
+      chips.hidden = view.test || rendered < 2 || !shared.length;
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;
       const failed = results.length - ok.length;
       let versionNote = '';
       if (ok.length > 1 && designs.length === 1) versionNote = ' · All customers in this sample see the same design: personalization is not changing anything for them.';
+      else if (ok.length > 1 && !shared.length) versionNote = ` · ${proofsWord(rendered)} · every proof is different`;
       else if (ok.length > 1) versionNote = ` · ${proofsWord(rendered)} · ${designs.length} designs`;
-      const sizes = ok.map((r) => r.bytes);
-      const range = ok.length > 1 && Math.max(...sizes) - Math.min(...sizes) >= 10 ? ` (average; ${kb(Math.min(...sizes))} to ${kb(Math.max(...sizes))} KB)` : '';
       $('ps-meta').innerHTML = (view.test
         ? `<div class="l1">Showing a test proof for <b>${TEST_EMAIL}</b> (Test InsiderOne Profile), not a real customer.</div>`
         : state.aud.type === 'emails'
           ? `<div class="l1">Here's what the email addresses in the campaign's <span class="aud">Email Address</span> rule will receive.</div>`
           : `<div class="l1">Here's a sample of what your customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
-        + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(range)}${esc(versionNote)}`
+        + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(versionNote)}`
         + (failed ? ` · ${failed} proof(s) failed.` : '') + '</div>';
 
       // "Load more proofs": the next batch from the same shuffled pool. Proofs already on screen come
