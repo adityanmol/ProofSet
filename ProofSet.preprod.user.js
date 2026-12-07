@@ -614,20 +614,10 @@
     const p = designParts(html);
     return p ? JSON.stringify([p.text, p.imgs, p.links]) : '';
   }
-  // What a design changes compared with another: 'text', 'images', 'links'.
-  function designDiff(a, b) {
-    if (!a || !b) return [];
-    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-    const out = [];
-    if (a.text !== b.text) out.push('text');
-    if (!same(a.imgs, b.imgs)) out.push('images');
-    if (!same(a.links, b.links)) out.push('links');
-    return out;
-  }
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
-  const joinWords = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
 
   /* ---------------- view in browser ---------------- */
 
@@ -1944,18 +1934,10 @@
         .map((sg) => ({ sg, idx: letters.get(sg), n: groupSize[sg], parts: parts[firstAt[sg]] }))
         .sort((a, b) => a.idx - b.idx);
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
-      const top = designs.slice().sort((a, b) => b.n - a.n || a.idx - b.idx)[0];
-      const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
       designs.forEach((d) => {
-        const bits = [];
+        // Same look, different link or image URLs (tracking codes): worth knowing, so it is noted.
         const v = variants[d.sg].size;
-        if (d.n === 1) bits.push('Only 1 proof');
-        else if (v > 1) bits.push(`${v} link variants (tracking codes differ)`);
-        if (top && d !== top && designs.length > 1) {
-          const diff = designDiff(d.parts, top.parts);
-          if (diff.length) bits.push(`differs from ${top.letter} in ${joinWords(diff)}`);
-        }
-        d.note = bits.join(' · ');
+        d.note = d.n > 1 && v > 1 ? `${v} link variants (tracking codes differ)` : '';
       });
       const bySig = new Map(designs.map((d) => [d.sg, d]));
       const rendered = sigs.filter(Boolean).length;
@@ -2041,6 +2023,9 @@
         };
       });
       const chips = $('ps-dchips');
+      // Up to 8 designs: one chip each. More: chips for designs shared by 2+ proofs, and one chip
+      // listing the single-proof designs' letters ("C D F +6 · 1 proof each").
+      const soloLetters = (max) => solo.slice(0, max).map((d) => d.letter).join(', ') + (solo.length > max ? ` +${solo.length - max}` : '');
       const paintChips = () => {
         const f = grid._psFilter || '';
         const setFilter = (v) => { grid._psFilter = v; applyView(); paintChips(); };
@@ -2048,16 +2033,20 @@
           // Many shared designs: one dropdown instead of a long row of chips.
           chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
             + `<option value="">All (${proofsWord(rendered)})</option>`
-            + shared.map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
-            + (solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>1-proof designs (${solo.length})</option>` : '')
+            + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
+            + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
             + '</select>';
           chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
           return;
         }
         chips.innerHTML = '<span>Designs</span>'
           + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
-          + shared.map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
-          + (solo.length ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="Designs that only one customer in this sample sees">1-proof designs x${solo.length}</button>` : '');
+          + (designs.length <= 8 ? designs : shared).map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
+          + (designs.length > 8 && solo.length
+            ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="${esc(`Designs ${soloLetters(99)}: each one is seen by only one customer in this sample`)}">`
+              + solo.slice(0, 3).map((d) => `<i aria-hidden="true" style="--dc:${d.color}">${d.letter}</i>`).join('')
+              + (solo.length > 3 ? `+${solo.length - 3} ` : '') + '· 1 proof each</button>'
+            : '');
         chips.querySelectorAll('button').forEach((b) => {
           const v = b.dataset.d || '';
           b.onclick = () => setFilter(v && grid._psFilter !== v ? v : '');
@@ -2065,7 +2054,7 @@
         });
       };
       const fNow = grid._psFilter || '';
-      if (fNow && !(fNow === SOLO ? solo.length : shared.some((d) => d.letter === fNow))) grid._psFilter = '';
+      if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
       applyView();
       paintSeg();
       paintChips();
