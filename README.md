@@ -6,7 +6,7 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.2.0** (= pre-prod 1.2.16). Pre-prod: 1.2.16.
+Current stable version: **1.2.0** (= pre-prod 1.2.16). Pre-prod: 1.2.17.
 
 ## Install
 
@@ -71,13 +71,15 @@ If the repository is private, the raw link only works for people with access; in
 
 - Masked email (e.g. `j***@gmail.com`, linked to the customer's IO profile) and the rendered size in KB
 - Subject line as resolved for that customer
-- **Design** tag: *Unique* when no other customer in the sample sees this exact email, or *Shared by N* when N customers see the same email (same visible text, images and link destinations). Per-customer tracking, such as link query params (`srccode`, `promotion`) and tracking pixels, is ignored. The summary line shows how many distinct designs the sample produced, and warns when every customer sees the same design.
-- **Sort by design** control above the proofs: *Unique first* or *Similar together*, with the active one highlighted.
+- **Design** badge: every distinct email in the sample gets a letter and colour (**Design A · 3 proofs**), so proofs with the same badge show the same email (same visible text, images and link destinations). Per-customer tracking, such as link query params (`srccode`, `promotion`) and tracking pixels, is ignored. A is the design with the most proofs; letters stay the same when more proofs are loaded. A line under the badge says what is special about the design: "Only 1 proof", "2 link variants (tracking codes differ)", or "differs from A in text / images / links". Hovering a card highlights every proof with the same design.
+- **All proofs | Group by design** above the proofs (All proofs by default). Group by design shows one section per design, most proofs first, with extra proofs stacked behind a "+N more" tile. Clicking the option that's already active does nothing.
+- **Design chips** (A x3, B x2, ...) under the header: click one to show only that design, **All** to show every proof again. The header shows "N proofs · M designs".
+- Under the proofs: "Showing 8 of N customers in this audience". N is the static segment's count, or IO's own estimated audience for a dynamic segment.
 - Flags: Gmail clipping (over 102 KB), close to the clip limit, unrendered Liquid left in the output, render errors
 - The rendered email, scaled to the card width. Click a card to open its proof popup: customer (linked to their IO profile), size and design tag in the header, Desktop / Mobile and "Open in new tab" icons, and a slider (buttons or Left / Right keys) through all proofs; the subject and preheader sit just above the email. The email shows at its built width (scrolls sideways only if wider than 700px); close with X, Esc or clicking outside.
 - **View in browser** inside the full-size view opens that customer's proof in a new tab. IO's real view-in-browser page (`<%ins_view_in_browser%>`) only exists after an email is sent, so previews cannot link to it.
 
-The header shows the average size as "Estimated Template Size", like Bluecore.
+The header shows the average size as "Estimated Template Size", like Bluecore, with the smallest and largest proof size when they differ.
 
 ### Session behaviour
 

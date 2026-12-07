@@ -210,7 +210,7 @@
     const all = [];
     for (let page = 1; page <= 20; page++) {
       const { json } = await api(`/segmentation/saved-segments/dynamic-segment?per_page=100&page=${page}`);
-      (json?.data || []).forEach((s) => all.push({ id: s.id, name: s.name }));
+      (json?.data || []).forEach((s) => all.push({ id: s.id, name: s.name, def: s.segments }));
       if (!json?.next_page_url) break;
     }
     return all;
@@ -329,6 +329,46 @@
     return { type, id, name: match ? match.name : `${type} segment ${id}`, source: 'manual' };
   }
 
+  /* ---------------- audience size ---------------- */
+
+  // How many customers the audience holds, for "Showing 8 of N" under the proofs.
+  // Static segments: the count IO returns with the segment's records. Dynamic segments and
+  // "all contacts": IO's own Estimated Audience (POST /segmentation/count-bubble, the request the
+  // segment page makes), so the figure matches what IO shows. Cached for 10 minutes.
+  const sizeCache = new Map();
+  async function countBubble(segment) {
+    const body = { requestType: 'estimated', segment, productType: 'dynamic-segment', journeyId: [], subProduct: [], controlGroupId: [], language: [], customParams: {}, invalidateCache: false };
+    for (let t = 0; t < 12; t++) {
+      const { status, json } = await api('/segmentation/count-bubble', { method: 'POST', body: JSON.stringify(body) });
+      if (status !== 200) return null;
+      if (json?.meta?.status === 'done') { const n = Number(json?.data?.count); return Number.isFinite(n) ? n : null; }
+      await sleep(1500);
+    }
+    return null;
+  }
+  async function audienceSize(aud) {
+    if (!aud) return null;
+    if (aud.type === 'emails') return aud.count ? { n: aud.count, exact: true } : null;
+    const key = aud.type === 'all' ? 'all' : `${aud.type}_${aud.id}`;
+    const hit = sizeCache.get(key);
+    if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit;
+    let res = null;
+    try {
+      if (aud.type === 'all') {
+        const n = await countBubble({ segments: [], mainGroup: { condition: 'and', filter_groups: [{ condition: 'and', event_filters: [], attr_filters: [] }] } });
+        if (n != null) res = { n, exact: false };
+      } else if (aud.type === 'dynamic') {
+        const seg = (await dynamicSegmentList()).find((x) => Number(x.id) === Number(aud.id));
+        let def = seg && seg.def;
+        if (typeof def === 'string') { try { def = JSON.parse(def); } catch (e) { def = null; } }
+        const n = def && def.mainGroup ? await countBubble(def) : null;
+        if (n != null) res = { n, exact: false };
+      }
+    } catch (e) { res = null; }
+    if (res) sizeCache.set(key, { at: Date.now(), ...res });
+    return res || sizeCache.get(key) || null; // static: filled in when the records are read
+  }
+
   /* ---------------- users ---------------- */
 
   async function fetchSegmentContacts(aud) {
@@ -345,7 +385,13 @@
       if (status !== 200) throw new Error(`Segment users request failed (HTTP ${status}).`);
       const contacts = json?.data?.contacts || [];
       const st = json?.meta?.status;
-      if (contacts.length) return contacts;
+      if (contacts.length) {
+        const d = json.data;
+        // Static segments: IO returns the whole list (no "next") with its count, or a page plus totalCount.
+        const total = Number(d.totalCount) || (!d.next && Number(d.count)) || 0;
+        if (aud.type === 'static' && total) sizeCache.set(`static_${aud.id}`, { at: Date.now(), n: total, exact: !!(d.totalCount || !d.next) });
+        return contacts;
+      }
       if (st === 'done' && !primed) {
         // Cache is empty: ask IO to build it once, then keep polling.
         await api(url, { method: 'POST', body: JSON.stringify(body(true)) });
@@ -541,15 +587,45 @@
     neutralCache.set(html, out);
     return out;
   }
-  function designSignature(html) {
-    if (!html) return '';
+  // What the customer sees: visible text, images and link destinations (tracking stripped), plus the
+  // raw link and image URLs, used to count "link variants" inside one design.
+  const partsCache = new Map();
+  function designParts(html) {
+    if (!html) return null;
+    if (partsCache.has(html)) return partsCache.get(html);
     const d = new DOMParser().parseFromString(html, 'text/html');
     d.querySelectorAll('script,style,title,meta,link').forEach((n) => n.remove());
     const text = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
-    const imgs = [...d.images].filter((i) => !isTrackingImg(i)).map((i) => stripUrl(i.getAttribute('src')));
-    const links = [...d.querySelectorAll('a[href]')].map((a) => stripUrl(a.getAttribute('href')));
-    return JSON.stringify([text, imgs, links]);
+    const imgEls = [...d.images].filter((i) => !isTrackingImg(i));
+    const linkEls = [...d.querySelectorAll('a[href]')];
+    const out = {
+      text,
+      imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
+      links: linkEls.map((a) => stripUrl(a.getAttribute('href'))),
+      raw: JSON.stringify([imgEls.map((i) => i.getAttribute('src') || ''), linkEls.map((a) => a.getAttribute('href') || '')]),
+    };
+    if (partsCache.size > 200) partsCache.clear();
+    partsCache.set(html, out);
+    return out;
   }
+  function designSignature(html) {
+    const p = designParts(html);
+    return p ? JSON.stringify([p.text, p.imgs, p.links]) : '';
+  }
+  // What a design changes compared with another: 'text', 'images', 'links'.
+  function designDiff(a, b) {
+    if (!a || !b) return [];
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const out = [];
+    if (a.text !== b.text) out.push('text');
+    if (!same(a.imgs, b.imgs)) out.push('images');
+    if (!same(a.links, b.links)) out.push('links');
+    return out;
+  }
+  // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
+  const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
+  const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+  const joinWords = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
   /* ---------------- view in browser ---------------- */
 
@@ -754,8 +830,7 @@
   .ps-meta .l2{font-size:12px;color:#6b7280;margin-top:4px}
   .ps-meta .l2 b{color:#111827}
   .ps-sort{display:flex;align-items:center;gap:6px;font-size:12px;color:#656f85;white-space:nowrap}
-  .ps-sort[hidden],.ps-sort-note[hidden]{display:none}
-  .ps-sort-note{font-style:italic}
+  .ps-sort[hidden]{display:none}
   .ps-seg button:disabled{opacity:.45;cursor:not-allowed;background:#fff}
   .ps-seg{display:inline-flex;border:1px solid #b7c3f7;border-radius:4px;overflow:hidden}
   .ps-seg button{height:26px;padding:0 10px;border:0;background:#fff;color:#0a2ecc;font-family:inherit;font-size:12px;cursor:pointer}
@@ -818,7 +893,28 @@
   .ps-frame iframe{border:0;transform-origin:0 0;pointer-events:none;background:#fff;display:block}
   .ps-frame img{width:100%;display:block}
   .ps-load{padding:40px 12px;text-align:center;color:#6b7280;font-size:13px}
-  .ps-more{display:flex;justify-content:center;margin:28px 0 8px}
+  .ps-more{display:flex;flex-direction:column;align-items:center;gap:10px;margin:28px 0 8px}
+  .ps-count{font-size:13px;color:#656f85}
+  .ps-dz{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px 0 3px;border-radius:12px;background:#fff;border:1px solid #fff;box-shadow:0 0 0 1px #c9d3f9;font-size:12px;font-weight:600;color:#2c3546;line-height:1;white-space:nowrap}
+  .ps-dz i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:var(--dc);color:#fff;font-size:11px}
+  .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
+  .ps-dnote:empty{display:none}
+  .ps-card.ps-dim{opacity:.3}
+  .ps-card.ps-hl{box-shadow:0 0 0 3px var(--dc)}
+  .ps-card.ps-off,.ps-card.ps-stk{display:none}
+  .ps-ghead{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid #e1e5ea;margin-bottom:-14px}
+  .ps-ghead:first-child{border-top:0;padding-top:0}
+  .ps-ghead .t{font-size:14px;font-weight:600;color:#2c3546}
+  .ps-ghead .n{font-size:12px;color:#656f85}
+  .ps-ghead[hidden],.ps-gmore[hidden],.ps-dchips[hidden]{display:none}
+  .ps-gmore{border:1px dashed #b7c3f7;border-radius:6px;background:#fff;color:#0a2ecc;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:160px}
+  .ps-gmore:hover{background:#eef1fd}
+  .ps-gmore b{font-size:22px}.ps-gmore span{font-size:12px;color:#656f85}
+  .ps-dchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 14px;font-size:12px;color:#656f85}
+  .ps-dchips button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid #c9d0d9;background:#fff;color:#2c3546;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+  .ps-dchips button.all{padding:0 12px}
+  .ps-dchips button.on{border-color:#2c3546;box-shadow:0 0 0 1px #2c3546;background:#f3f5fa}
+  .ps-dchips button i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:var(--dc);color:#fff;font-size:11px}
   .ps-card.ps-new{animation:ps-in .4s cubic-bezier(.2,.8,.2,1) backwards}
   @keyframes ps-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.ps-card.ps-new{animation:none}}
@@ -1517,11 +1613,10 @@
         <div class="ps-bar">
           <div class="ps-meta" id="ps-meta"></div>
           <div class="ps-sort" id="ps-sort" hidden>
-            <span>Sort by design:</span>
-            <span class="ps-sort-note" id="ps-sort-note" hidden>all the same</span>
-            <span class="ps-seg"><button type="button" data-m="unique">Unique first</button><button type="button" data-m="similar">Similar together</button></span>
+            <span class="ps-seg" role="group" aria-label="Proof view"><button type="button" data-m="all">All proofs</button><button type="button" data-m="group">Group by design</button></span>
           </div>
         </div>
+        <div class="ps-dchips" id="ps-dchips" hidden></div>
         <div id="ps-body"></div>
       </div>`;
     document.body.appendChild(ov);
@@ -1764,6 +1859,7 @@
 
       stopLoading();
       $('ps-sort').hidden = true;
+      if (!opts.append) $('ps-dchips').hidden = true;
       let done = 0;
       const progress = () => {
         $('ps-meta').innerHTML = `<span class="ps-spin sm"></span> Rendering proofs: <b>${done} of ${users.length}</b> ready. ${esc(FUN[done % FUN.length])}`;
@@ -1796,7 +1892,7 @@
             ? `<a class="em" target="_blank" rel="noopener">${esc(u.label)}</a>` // linked once IO returns the Profile ID
             : `<a class="em" href="${profileUrl(u.insiderId)}" target="_blank" rel="noopener" title="Open customer profile in IO">${esc(u.label)}</a>`;
         c.innerHTML = `<div class="ps-ch">${who}<span class="sz">…</span></div><span class="ps-ver"></span>
-          <div class="ps-flags"></div>
+          <div class="ps-flags"></div><div class="ps-dnote"></div>
           <div class="ps-sub"><b>Subject:</b> <span class="sj">…</span></div>
           <div class="ps-frame"><div class="ps-load">Rendering…</div></div>`;
         grid.appendChild(c);
@@ -1821,93 +1917,179 @@
         return r;
       });
 
-      // Versions: customers who SEE the same email (ignoring tracking codes) share a letter.
-      const sigs = results.map((r) => (r.html ? designSignature(r.html) : ''));
-      const versionOf = {};
+      // Designs: customers who SEE the same email (ignoring tracking codes) share a letter.
+      // Letters go by group size (A = most proofs) and stay put when more proofs are loaded:
+      // designs seen before keep their letter, new ones get the next letters.
+      const parts = results.map((r) => (r.html ? designParts(r.html) : null));
+      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs, p.links]) : ''));
       const groupSize = {};
-      let next = 0;
-      sigs.forEach((sg) => {
+      const firstAt = {};
+      const variants = {};
+      sigs.forEach((sg, i) => {
         if (!sg) return;
-        if (!(sg in versionOf)) versionOf[sg] = String.fromCharCode(65 + (next++ % 26));
         groupSize[sg] = (groupSize[sg] || 0) + 1;
+        if (!(sg in firstAt)) firstAt[sg] = i;
+        (variants[sg] = variants[sg] || new Set()).add(parts[i].raw);
       });
+      const letters = grid._psLetters || (grid._psLetters = new Map());
+      Object.keys(groupSize)
+        .filter((sg) => !letters.has(sg))
+        .sort((a, b) => groupSize[b] - groupSize[a] || firstAt[a] - firstAt[b])
+        .forEach((sg) => letters.set(sg, letters.size));
+      const designs = Object.keys(groupSize)
+        .map((sg) => ({ sg, idx: letters.get(sg), n: groupSize[sg], parts: parts[firstAt[sg]] }))
+        .sort((a, b) => a.idx - b.idx);
+      designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
+      const top = designs.slice().sort((a, b) => b.n - a.n || a.idx - b.idx)[0];
+      const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
+      designs.forEach((d) => {
+        const bits = [];
+        const v = variants[d.sg].size;
+        if (d.n === 1) bits.push('Only 1 proof');
+        else if (v > 1) bits.push(`${v} link variants (tracking codes differ)`);
+        if (top && d !== top && designs.length > 1) {
+          const diff = designDiff(d.parts, top.parts);
+          if (diff.length) bits.push(`differs from ${top.letter} in ${joinWords(diff)}`);
+        }
+        d.note = bits.join(' · ');
+      });
+      const bySig = new Map(designs.map((d) => [d.sg, d]));
       results.forEach((r, i) => {
         paintFlags(cards[i], flagsFor(r));
-        const sg = sigs[i];
-        if (sg && !view.test) {
-          const n = groupSize[sg];
-          cards[i].querySelector('.ps-ver').innerHTML =
-            (n > 1
-              ? `<span class="ps-flag ver" title="${n - 1} other customer(s) in this sample see the same email (text, images, link destinations; tracking codes ignored). Use 'Similar together' to group them.">Shared by ${n}</span>`
-              : '<span class="ps-flag ver" title="No other customer in this sample sees this exact email (tracking codes ignored).">Unique</span>');
+        const d = bySig.get(sigs[i]);
+        cards[i]._psDesign = d ? d.letter : '';
+        const ver = cards[i].querySelector('.ps-ver');
+        const note = cards[i].querySelector('.ps-dnote');
+        if (d && !view.test) {
+          cards[i].style.setProperty('--dc', d.color);
+          ver.innerHTML = `<span class="ps-dz" style="--dc:${d.color}" title="Proofs with the same letter show the same email (text, images, link destinations; tracking codes ignored). Hover to see them."><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
+          note.textContent = d.note;
+        } else { ver.innerHTML = ''; note.textContent = ''; }
+        if (!cards[i]._psHover) {
+          cards[i]._psHover = true;
+          cards[i].addEventListener('mouseenter', () => highlight(cards[i]._psDesign));
+          cards[i].addEventListener('mouseleave', () => highlight(''));
         }
       });
 
-      // Sorting by design: unique designs first <-> similar designs grouped (largest group first).
-      const items = cards.map((card, i) => ({
-        card, i, sg: sigs[i], n: sigs[i] ? groupSize[sigs[i]] : 0, v: sigs[i] ? versionOf[sigs[i]] : '~',
-      }));
+      // Hovering a card or a chip lights up every proof with the same design and dims the rest.
+      function highlight(letter) {
+        [...grid.querySelectorAll('.ps-card')].forEach((c) => {
+          const on = !!letter && c._psDesign === letter;
+          c.classList.toggle('ps-hl', on);
+          c.classList.toggle('ps-dim', !!letter && !on);
+        });
+      }
+
+      // View: "All proofs" (default, every proof in its original order) or "Group by design"
+      // (one section per design, most proofs first; extra proofs stack behind a "+N more" tile).
+      // Design chips filter to one design. A segmented control: clicking the active option does nothing.
+      const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
+      const open = grid._psOpen || (grid._psOpen = new Set());
+      const applyView = () => {
+        const mode = grid._psView || 'all';
+        const filter = grid._psFilter || '';
+        grid.querySelectorAll('.ps-ghead,.ps-gmore').forEach((n) => n.remove());
+        items.forEach((it) => it.card.classList.toggle('ps-off', !!filter && (!it.d || it.d.letter !== filter)));
+        items.forEach((it) => it.card.classList.remove('ps-stk'));
+        if (mode !== 'group') {
+          items.slice().sort((a, b) => a.i - b.i).forEach((it) => grid.appendChild(it.card));
+          return;
+        }
+        const order = designs.slice().sort((a, b) => b.n - a.n || a.idx - b.idx);
+        order.forEach((d) => {
+          const mine = items.filter((it) => it.d === d).sort((a, b) => a.i - b.i);
+          const head = document.createElement('div');
+          head.className = 'ps-ghead';
+          head.hidden = !!filter && d.letter !== filter;
+          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>${d.note ? `<span class="n">${esc(d.note)}</span>` : ''}`;
+          grid.appendChild(head);
+          const isOpen = open.has(d.letter);
+          mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
+          if (mine.length > 1) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'ps-gmore';
+            more.hidden = head.hidden;
+            more.innerHTML = isOpen ? '<b>Less</b><span>Collapse this design</span>' : `<b>+${mine.length - 1}</b><span>${mine.length - 1 === 1 ? '1 more proof' : `${mine.length - 1} more proofs`}</span>`;
+            more.setAttribute('aria-expanded', String(isOpen));
+            more.onclick = () => { if (open.has(d.letter)) open.delete(d.letter); else open.add(d.letter); applyView(); };
+            grid.appendChild(more);
+          }
+        });
+        items.filter((it) => !it.d).forEach((it) => grid.appendChild(it.card)); // failed proofs last
+      };
       const sortBox = $('ps-sort');
       const segBtns = [...sortBox.querySelectorAll('button')];
-      const applySort = (m) => {
-        const ordered = items.slice().sort((a, b) => {
-          if (!a.sg !== !b.sg) return a.sg ? -1 : 1; // failed proofs last
-          if (m === 'unique') return a.n - b.n || a.v.localeCompare(b.v) || a.i - b.i;
-          return b.n - a.n || a.v.localeCompare(b.v) || a.i - b.i;
-        });
-        ordered.forEach((it) => grid.appendChild(it.card));
-      };
-      let active = grid._psSort || null; // null = original order; kept when more proofs are loaded
-      if (active) applySort(active);
-      const paintSeg = () => segBtns.forEach((b) => b.classList.toggle('on', b.dataset.m === active));
+      const paintSeg = () => segBtns.forEach((b) => { const on = b.dataset.m === (grid._psView || 'all'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       segBtns.forEach((b) => {
         b.onclick = () => {
-          // Clicking the active option switches to the other one, so repeated clicks alternate.
-          active = b.dataset.m === active ? (active === 'unique' ? 'similar' : 'unique') : b.dataset.m;
-          grid._psSort = active;
-          applySort(active);
+          if (b.dataset.m === (grid._psView || 'all')) return; // already showing: nothing to do
+          grid._psView = b.dataset.m;
+          applyView();
           paintSeg();
         };
       });
+      const chips = $('ps-dchips');
+      const paintChips = () => {
+        const f = grid._psFilter || '';
+        chips.innerHTML = '<span>Designs</span>'
+          + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
+          + designs.map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}"><i>${d.letter}</i>x${d.n}</button>`).join('');
+        chips.querySelectorAll('button').forEach((b) => {
+          const letter = b.dataset.d || '';
+          b.onclick = () => { grid._psFilter = letter && grid._psFilter !== letter ? letter : ''; applyView(); paintChips(); };
+          if (letter) { b.onmouseenter = () => highlight(letter); b.onmouseleave = () => highlight(''); }
+        });
+      };
+      if (grid._psFilter && !designs.some((d) => d.letter === grid._psFilter)) grid._psFilter = '';
+      applyView();
       paintSeg();
-      // Shown whenever there are 2+ proofs (any audience: campaign, changed or reset). When every proof
-      // has the same design there is nothing to reorder, so the options are disabled with the reason.
+      paintChips();
       const rendered = sigs.filter(Boolean).length;
-      const oneDesign = next <= 1;
-      segBtns.forEach((b) => {
-        b.disabled = oneDesign;
-        b.title = oneDesign ? 'All customers in this sample see the same design, so there is nothing to reorder.' : '';
-      });
-      $('ps-sort-note').hidden = !oneDesign;
-      sortBox.hidden = rendered < 2;
+      sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
+      chips.hidden = view.test || rendered < 2 || designs.length < 2;
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;
       const failed = results.length - ok.length;
       let versionNote = '';
-      if (ok.length > 1 && next === 1) versionNote = ' · All customers in this sample see the same design: personalization is not changing anything for them.';
-      else if (ok.length > 1) versionNote = ` · ${next} distinct design(s) across ${ok.length} customers.`;
+      if (ok.length > 1 && designs.length === 1) versionNote = ' · All customers in this sample see the same design: personalization is not changing anything for them.';
+      else if (ok.length > 1) versionNote = ` · ${proofsWord(rendered)} · ${designs.length} designs`;
+      const sizes = ok.map((r) => r.bytes);
+      const range = ok.length > 1 && Math.max(...sizes) - Math.min(...sizes) >= 10 ? ` (average; ${kb(Math.min(...sizes))} to ${kb(Math.max(...sizes))} KB)` : '';
       $('ps-meta').innerHTML = (view.test
         ? `<div class="l1">Showing a test proof for <b>${TEST_EMAIL}</b> (Test InsiderOne Profile), not a real customer.</div>`
         : state.aud.type === 'emails'
           ? `<div class="l1">Here's what the email addresses in the campaign's <span class="aud">Email Address</span> rule will receive.</div>`
           : `<div class="l1">Here's a sample of what your customers in <span class="aud">${esc(state.aud.name)}</span> will receive.</div>`)
-        + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(versionNote)}`
+        + `<div class="l2">Estimated Template Size: <b>${kb(avg)} KB</b>${esc(range)}${esc(versionNote)}`
         + (failed ? ` · ${failed} proof(s) failed.` : '') + '</div>';
 
       // "Load more proofs": the next batch from the same shuffled pool. Proofs already on screen come
       // from the render cache, so only the new customers are rendered through IO.
-      if (view.more) {
+      if (!view.test) {
         const more = document.createElement('div');
         more.className = 'ps-more';
-        more.innerHTML = `<button type="button" class="ps-b sec">Load more proofs</button>`;
+        more.innerHTML = `<span class="ps-count" aria-live="polite"></span>${view.more ? '<button type="button" class="ps-b sec">Load more proofs</button>' : ''}`;
         const mb = more.querySelector('button');
-        mb.onclick = () => {
+        if (mb) mb.onclick = () => {
           mb.disabled = true;
           mb.innerHTML = `<span class="ps-spin sm"></span>Loading ${CFG.sampleSize} more proofs…`;
           run(() => renderProofs(loadMoreUsers(ci.id, state.aud), { append: true }));
         };
         $('ps-body').appendChild(more);
+        // "Showing 8 of N customers": N from IO (static: segment count; dynamic: IO's estimated audience).
+        const cnt = more.querySelector('.ps-count');
+        const shown = users.length;
+        const audNow = state.aud;
+        const fallback = () => { cnt.textContent = `Showing ${shown} of ${view.pool || view.total || shown} customers loaded from this audience`; };
+        fallback();
+        audienceSize(audNow).then((sz) => {
+          if (!sz || !cnt.isConnected || state.aud !== audNow) return;
+          const nf = new Intl.NumberFormat();
+          cnt.textContent = `Showing ${nf.format(shown)} of ${sz.exact ? '' : '~'}${nf.format(sz.n)} customers in this audience${sz.exact ? '' : ' (IO estimate)'}`;
+        }).catch(() => {});
       }
     }
 
