@@ -1,11 +1,15 @@
 # Changelog
 
+## Pre-prod 1.2.19
+
+- Design filter: up to 8 designs, one chip per design. More than 8: chips for designs shared by 2+ proofs and one chip listing the rest by letter ("C D F +6 · 1 proof each"). More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".
+- Removed the "Only 1 proof" and "differs from A in ..." notes under the badge; only "N link variants (tracking codes differ)" remains, for designs that look the same but whose link or image URLs differ.
+
 ## Pre-prod 1.2.18
 
 - Audience size in the top line: "Here's a sample of what your **~1.2M** customers in <segment> will receive." Static segments show the exact count; dynamic segments show IO's estimated audience with "~" (full figure on hover). The number appears once IO answers; without one the line reads as before. The footer is shortened to "Showing 16 of ~1.2M".
 - Design badge on each card says it once: the letter in its circle plus the count ("(A) 5 proofs"), with the full meaning on hover. Designs with a single proof use a quieter grey badge so shared designs stand out. Group by design headings keep "Design A · 5 proofs".
-- Design filter scales with the sample: up to 8 designs, one chip per design. More than 8: chips for designs shared by 2+ proofs and one chip listing the rest by letter ("C D F +6 · 1 proof each"). More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".
-- Removed the "Only 1 proof" and "differs from A in ..." notes under the badge; only "N link variants (tracking codes differ)" remains, for designs that look the same but whose link or image URLs differ.
+- Design filter: chips only for designs shared by 2+ proofs, plus one chip for the rest; a dropdown past 5 shared designs; hidden when no design is shared ("every proof is different").
 - Estimated Template Size shows the average only again (the smallest-to-largest range is gone).
 
 ## Pre-prod 1.2.17: designs you can tell apart
