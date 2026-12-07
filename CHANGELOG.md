@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.20
+
+- Fix: proofs failed to finish with "proofsWord is not defined" (a helper removed by mistake in 1.2.19).
+
 ## Pre-prod 1.2.19
 
 - Design filter: up to 8 designs, one chip per design. More than 8: chips for designs shared by 2+ proofs and one chip listing the rest by letter ("C D F +6 · 1 proof each"). More than 5 shared designs: a single "Design" dropdown instead of chips. When no design is shared, the chips and the All proofs / Group by design switch are hidden and the header says "every proof is different".

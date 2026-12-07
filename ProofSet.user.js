@@ -1932,6 +1932,7 @@
         .map((sg) => ({ sg, idx: letters.get(sg), n: groupSize[sg], parts: parts[firstAt[sg]] }))
         .sort((a, b) => a.idx - b.idx);
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
+      const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
       designs.forEach((d) => {
         // Same look, different link or image URLs (tracking codes): worth knowing, so it is noted.
         const v = variants[d.sg].size;
