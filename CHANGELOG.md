@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.23
+
+- "Email differs" (and "N image variants") no longer appear as text on the cards or in the grouped view; they are only in the tooltip of the design label (e.g. hovering "A 5 proofs") and of the design chips.
+
 ## Pre-prod 1.2.22
 
 - Design grouping compares only what changes the look: **visible text** and **images**. Link destinations are no longer compared, because personal links (tracking, unsubscribe, view in browser) differ for every customer and made every proof unique. **Email addresses** in the text are recognised and treated as one placeholder, so "sent to a@x.com" and "sent to b@y.com" count as the same design, with a small **Email differs** note under that design. Image query strings and tracking pixels are still ignored; when a design's image URLs differ only in tracking codes the note adds "N image variants" (e.g. "Email differs · 2 image variants").

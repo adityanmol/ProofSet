@@ -1977,8 +1977,8 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored). Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
-          note.textContent = d.note;
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored).${d.note ? ' ' + d.note + '.' : ''} Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          note.textContent = ''; // notes ("Email differs", image variants) live only in the badge tooltip
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
@@ -2017,7 +2017,8 @@
           const head = document.createElement('div');
           head.className = 'ps-ghead';
           head.hidden = !inFilter(d, filter);
-          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>${d.note ? `<span class="n">${esc(d.note)}</span>` : ''}`;
+          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
+          head.title = d.note ? `Design ${d.letter} · ${proofsWord(d.n)} · ${d.note}` : '';
           grid.appendChild(head);
           const isOpen = open.has(d.letter);
           mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
