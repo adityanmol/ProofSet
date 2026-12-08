@@ -548,8 +548,8 @@
   /* ---------------- design comparison ---------------- */
 
   // Two proofs count as the same design when what the customer SEES is the same:
-  // visible text, visible images and link destinations. Per-customer tracking is ignored:
-  // query strings / fragments on links and images, and tracking pixels (tiny or hidden images,
+  // visible text (email addresses treated as one placeholder) and visible images. Link destinations are
+  // not compared. Per-customer tracking is ignored: query strings / fragments on images, and tracking pixels (tiny or hidden images,
   // or hosts that look like trackers). Raw HTML always differs because of tracking codes
   // such as srccode / promotion params and pixel URLs carrying the partner code.
   const TRACKER_HOST = /(^|\.)(pxl|pixel|trk|track|tracking|open|beacon|mon-trk)[.-]|mon-trk\.com|doubleclick|google-analytics/i;
@@ -587,22 +587,27 @@
     neutralCache.set(html, out);
     return out;
   }
-  // What the customer sees: visible text, images and link destinations (tracking stripped), plus the
-  // raw link and image URLs, used to count "link variants" inside one design.
+  // What makes two proofs "the same design": the visible text and the images (tracking stripped).
+  // Link destinations are NOT compared: they differ for every customer (personal tracking, unsubscribe and
+  // view-in-browser links), so they would make every proof unique. Email addresses in the text are
+  // recognised as emails and treated as one placeholder, so "sent to a@x.com" vs "sent to b@y.com" is the
+  // same design. raw = the exact image URLs, used to note image variants inside one design.
   const partsCache = new Map();
+  const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
   function designParts(html) {
     if (!html) return null;
     if (partsCache.has(html)) return partsCache.get(html);
     const d = new DOMParser().parseFromString(html, 'text/html');
     d.querySelectorAll('script,style,title,meta,link').forEach((n) => n.remove());
-    const text = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
+    const fullText = (d.body ? d.body.textContent : '').replace(/\s+/g, ' ').trim();
+    const emails = fullText.match(EMAIL_IN_TEXT) || [];
+    const text = fullText.replace(EMAIL_IN_TEXT, '[email]');
     const imgEls = [...d.images].filter((i) => !isTrackingImg(i));
-    const linkEls = [...d.querySelectorAll('a[href]')];
     const out = {
       text,
+      emails,
       imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
-      links: linkEls.map((a) => stripUrl(a.getAttribute('href'))),
-      raw: JSON.stringify([imgEls.map((i) => i.getAttribute('src') || ''), linkEls.map((a) => a.getAttribute('href') || '')]),
+      raw: JSON.stringify(imgEls.map((i) => i.getAttribute('src') || '')),
     };
     if (partsCache.size > 200) partsCache.clear();
     partsCache.set(html, out);
@@ -610,7 +615,7 @@
   }
   function designSignature(html) {
     const p = designParts(html);
-    return p ? JSON.stringify([p.text, p.imgs, p.links]) : '';
+    return p ? JSON.stringify([p.text, p.imgs]) : '';
   }
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
@@ -1926,15 +1931,17 @@
       // Letters go by group size (A = most proofs) and stay put when more proofs are loaded:
       // designs seen before keep their letter, new ones get the next letters.
       const parts = results.map((r) => (r.html ? designParts(r.html) : null));
-      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs, p.links]) : ''));
+      const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs]) : ''));
       const groupSize = {};
       const firstAt = {};
       const variants = {};
+      const emailSets = {}; // the email addresses each proof shows, per design
       sigs.forEach((sg, i) => {
         if (!sg) return;
         groupSize[sg] = (groupSize[sg] || 0) + 1;
         if (!(sg in firstAt)) firstAt[sg] = i;
         (variants[sg] = variants[sg] || new Set()).add(parts[i].raw);
+        (emailSets[sg] = emailSets[sg] || new Set()).add(JSON.stringify(parts[i].emails || []));
       });
       const letters = grid._psLetters || (grid._psLetters = new Map());
       Object.keys(groupSize)
@@ -1947,9 +1954,13 @@
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
       const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
       designs.forEach((d) => {
-        // Same look, different link or image URLs (tracking codes): worth knowing, so it is noted.
+        // Same design, but worth knowing: the proofs show different email addresses (counted as the same
+        // design on purpose), or their image URLs differ only in tracking codes.
+        const notes = [];
+        if (d.n > 1 && emailSets[d.sg].size > 1) notes.push('Email differs');
         const v = variants[d.sg].size;
-        d.note = d.n > 1 && v > 1 ? `${v} link variants (tracking codes differ)` : '';
+        if (d.n > 1 && v > 1) notes.push(`${v} image variants`);
+        d.note = notes.join(' · ');
       });
       const bySig = new Map(designs.map((d) => [d.sg, d]));
       const rendered = sigs.filter(Boolean).length;
@@ -1966,7 +1977,7 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text, images and link destinations; tracking codes ignored). Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored). Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
           note.textContent = d.note;
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {

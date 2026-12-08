@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.22
+
+- Design grouping compares only what changes the look: **visible text** and **images**. Link destinations are no longer compared, because personal links (tracking, unsubscribe, view in browser) differ for every customer and made every proof unique. **Email addresses** in the text are recognised and treated as one placeholder, so "sent to a@x.com" and "sent to b@y.com" count as the same design, with a small **Email differs** note under that design. Image query strings and tracking pixels are still ignored; when a design's image URLs differ only in tracking codes the note adds "N image variants" (e.g. "Email differs · 2 image variants").
+
 ## Pre-prod 1.2.21
 
 - Fix: proofs in the grid (and Desktop view in the popup / proof page) could show a template's **mobile** layout. Cards rendered every email at 600px, and many templates switch to their mobile layout at "max-width: 600px" (Teleflora campaign 58: built at 600px, breakpoint 600px). Proofs now render at the template's desktop width (at least 640px, and above the template's widest mobile breakpoint), then scale down to fit the card, keeping the desktop layout like Bluecore's proofs. Mobile view is unchanged.
