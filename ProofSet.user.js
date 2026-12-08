@@ -591,7 +591,7 @@
   // Link destinations are NOT compared: they differ for every customer (personal tracking, unsubscribe and
   // view-in-browser links), so they would make every proof unique. Email addresses in the text are
   // recognised as emails and treated as one placeholder, so "sent to a@x.com" vs "sent to b@y.com" is the
-  // same design. raw = the exact image URLs, used to note image variants inside one design.
+  // same design.
   const partsCache = new Map();
   const EMAIL_IN_TEXT = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
   function designParts(html) {
@@ -607,7 +607,6 @@
       text,
       emails,
       imgs: imgEls.map((i) => stripUrl(i.getAttribute('src'))),
-      raw: JSON.stringify(imgEls.map((i) => i.getAttribute('src') || '')),
     };
     if (partsCache.size > 200) partsCache.clear();
     partsCache.set(html, out);
@@ -617,6 +616,44 @@
     const p = designParts(html);
     return p ? JSON.stringify([p.text, p.imgs]) : '';
   }
+  // True when two image URLs show the same picture (same size, near-identical pixels on a 16x16 sample).
+  // Used only to word the design tooltips: two files with different names can hold the same picture
+  // (e.g. a partner logo saved under each partner's code). Unreadable images count as different.
+  const imgLookCache = new Map();
+  function imgFingerprint(url) {
+    if (imgLookCache.has(url)) return imgLookCache.get(url);
+    const pr = new Promise((resolve) => {
+      const im = new Image();
+      const t = setTimeout(() => resolve(null), 8000);
+      im.crossOrigin = 'anonymous';
+      im.referrerPolicy = 'no-referrer';
+      im.onload = () => {
+        clearTimeout(t);
+        try {
+          const c = document.createElement('canvas');
+          c.width = 16; c.height = 16;
+          const x = c.getContext('2d');
+          x.drawImage(im, 0, 0, 16, 16);
+          resolve({ w: im.naturalWidth, h: im.naturalHeight, px: x.getImageData(0, 0, 16, 16).data });
+        } catch (e) { resolve(null); } // canvas blocked (no CORS): cannot tell
+      };
+      im.onerror = () => { clearTimeout(t); resolve(null); };
+      im.src = url;
+    });
+    if (imgLookCache.size > 300) imgLookCache.clear();
+    imgLookCache.set(url, pr);
+    return pr;
+  }
+  async function imagesLookSame(a, b) {
+    if (a === b) return true;
+    if (!/^https?:\/\//i.test(a) || !/^https?:\/\//i.test(b)) return false;
+    const [fa, fb] = await Promise.all([imgFingerprint(a), imgFingerprint(b)]);
+    if (!fa || !fb || fa.w !== fb.w || fa.h !== fb.h) return false;
+    let diff = 0;
+    for (let i = 0; i < fa.px.length; i++) diff += Math.abs(fa.px[i] - fb.px[i]);
+    return diff / fa.px.length < 2; // average difference under 2 of 255 per channel
+  }
+
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
@@ -1934,13 +1971,11 @@
       const sigs = parts.map((p) => (p ? JSON.stringify([p.text, p.imgs]) : ''));
       const groupSize = {};
       const firstAt = {};
-      const variants = {};
       const emailSets = {}; // the email addresses each proof shows, per design
       sigs.forEach((sg, i) => {
         if (!sg) return;
         groupSize[sg] = (groupSize[sg] || 0) + 1;
         if (!(sg in firstAt)) firstAt[sg] = i;
-        (variants[sg] = variants[sg] || new Set()).add(parts[i].raw);
         (emailSets[sg] = emailSets[sg] || new Set()).add(JSON.stringify(parts[i].emails || []));
       });
       const letters = grid._psLetters || (grid._psLetters = new Map());
@@ -1953,15 +1988,40 @@
         .sort((a, b) => a.idx - b.idx);
       designs.forEach((d) => { d.letter = designLetter(d.idx); d.color = DESIGN_COLORS[d.idx % DESIGN_COLORS.length]; });
       const proofsWord = (n) => (n === 1 ? '1 proof' : `${n} proofs`);
+      // Tooltip for a design: its count, then how it compares with Design A (the reference: the design
+      // most proofs had when ProofSet first grouped them), and whether only the email address changes
+      // between its own proofs. Images count as different only when they look different (checked below).
+      const refD = designs.find((d) => d.idx === 0);
+      const imgListDiffers = (a, b) => a.length !== b.length || a.some((u, k) => u !== b[k]);
       designs.forEach((d) => {
-        // Same design, but worth knowing: the proofs show different email addresses (counted as the same
-        // design on purpose), or their image URLs differ only in tracking codes.
-        const notes = [];
-        if (d.n > 1 && emailSets[d.sg].size > 1) notes.push('Email differs');
-        const v = variants[d.sg].size;
-        if (d.n > 1 && v > 1) notes.push(`${v} image variants`);
-        d.note = notes.join(' · ');
+        d.emailOnly = d.n > 1 && emailSets[d.sg].size > 1;
+        d.textDiff = !!refD && d !== refD && d.parts.text !== refD.parts.text;
+        d.imgDiff = !!refD && d !== refD && imgListDiffers(d.parts.imgs, refD.parts.imgs);
       });
+      const designTip = (d) => {
+        const lines = [`Design ${d.letter} · ${d.n} of ${rendered} proofs`];
+        if (refD && d !== refD) {
+          lines.push(d.textDiff && d.imgDiff ? `Some text and images differ from Design ${refD.letter}.`
+            : d.textDiff ? `Some text differs from Design ${refD.letter}.`
+              : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
+                : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
+        }
+        if (d.n > 1) lines.push(d.emailOnly ? `Same text and images across these ${d.n} proofs; only the email address changes.` : `Same text and images across these ${d.n} proofs.`);
+        return lines.join('\n');
+      };
+      const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
+        const d = designs.find((x) => x.letter === el.dataset.dl);
+        if (d) el.title = designTip(d);
+      });
+      // Image files that differ from Design A by name may still show the same picture: check, then reword.
+      if (refD) {
+        designs.filter((d) => d.imgDiff && d.parts.imgs.length === refD.parts.imgs.length).forEach((d) => {
+          const pairs = d.parts.imgs.map((u, k) => [u, refD.parts.imgs[k]]).filter(([a, b]) => a !== b);
+          Promise.all(pairs.map(([a, b]) => imagesLookSame(a, b))).then((same) => {
+            if (same.every(Boolean)) { d.imgDiff = false; paintTips(); }
+          });
+        });
+      }
       const bySig = new Map(designs.map((d) => [d.sg, d]));
       const rendered = sigs.filter(Boolean).length;
       const shared = designs.filter((d) => d.n > 1);
@@ -1977,8 +2037,8 @@
         const note = cards[i].querySelector('.ps-dnote');
         if (d && !view.test) {
           cards[i].style.setProperty('--dc', d.color);
-          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" title="${esc(`Design ${d.letter}: ${d.n} of ${rendered} proofs look like this (same text and images; email addresses, links and tracking codes ignored).${d.note ? ' ' + d.note + '.' : ''} Hover the card to see them.`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
-          note.textContent = ''; // notes ("Email differs", image variants) live only in the badge tooltip
+          ver.innerHTML = `<span class="ps-dz${d.n === 1 ? ' solo' : ''}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>${proofsWord(d.n)}</span>`;
+          note.textContent = ''; // how the design differs lives only in the badge tooltip
         } else { ver.innerHTML = ''; note.textContent = ''; }
         if (!cards[i]._psHover) {
           cards[i]._psHover = true;
@@ -2018,7 +2078,8 @@
           head.className = 'ps-ghead';
           head.hidden = !inFilter(d, filter);
           head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
-          head.title = d.note ? `Design ${d.letter} · ${proofsWord(d.n)} · ${d.note}` : '';
+          head.dataset.dl = d.letter;
+          head.title = designTip(d);
           grid.appendChild(head);
           const isOpen = open.has(d.letter);
           mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
@@ -2065,7 +2126,7 @@
         }
         chips.innerHTML = '<span>Designs</span>'
           + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
-          + (designs.length <= 8 ? designs : shared).map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" title="${esc(`Design ${d.letter} · ${proofsWord(d.n)}${d.note ? ' · ' + d.note : ''}`)}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
+          + (designs.length <= 8 ? designs : shared).map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
           + (designs.length > 8 && solo.length
             ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="${esc(`Designs ${soloLetters(99)}: each one is seen by only one customer in this sample`)}">`
               + solo.slice(0, 3).map((d) => `<i aria-hidden="true" style="--dc:${d.color}">${d.letter}</i>`).join('')

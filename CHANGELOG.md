@@ -1,5 +1,13 @@
 # Changelog
 
+## Pre-prod 1.2.24
+
+- Simpler design tooltips (design badge, group heading and design chips), one idea per line, for example:
+  - "Design A · 5 of 8 proofs / Same text and images across these 5 proofs; only the email address changes."
+  - "Design B · 2 of 8 proofs / Some text differs from Design A."
+- Every design is compared with Design A: "Some text differs", "Some images differ" or "Some text and images differ". Images count as different only when the picture differs: two files with different names but the same picture (such as a partner logo saved under each partner's code) count as the same. When that is the only difference, the tooltip says "Looks the same as Design A; only an image file name differs."
+- Removed "Hover the card to see them", "email addresses, links and tracking codes ignored", "Email differs" and "N image variants" from the tooltips.
+
 ## Pre-prod 1.2.23
 
 - "Email differs" (and "N image variants") no longer appear as text on the cards or in the grouped view; they are only in the tooltip of the design label (e.g. hovering "A 5 proofs") and of the design chips.
