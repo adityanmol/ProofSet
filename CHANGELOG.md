@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.21
+
+- Fix: proofs in the grid (and Desktop view in the popup / proof page) could show a template's **mobile** layout. Cards rendered every email at 600px, and many templates switch to their mobile layout at "max-width: 600px" (Teleflora campaign 58: built at 600px, breakpoint 600px). Proofs now render at the template's desktop width (at least 640px, and above the template's widest mobile breakpoint), then scale down to fit the card, keeping the desktop layout like Bluecore's proofs. Mobile view is unchanged.
+
 ## Pre-prod 1.2.20
 
 - Fix: proofs failed to finish with "proofsWord is not defined" (a helper removed by mistake in 1.2.19).

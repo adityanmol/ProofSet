@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.20
+// @version      1.2.21
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.20';
+  const VERSION = '1.2.21';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -714,6 +714,19 @@
       m.forEach((x) => take(x.replace(/\D+/g, ' ').trim().split(' ').pop()));
     });
     return w || 600;
+  }
+  // Width a proof is rendered at for its desktop layout. Never below 640px: many templates switch to
+  // their mobile layout at "max-width: 600px", so rendering a 600px template in a 600px frame would show
+  // the mobile version. Cards and popups then scale this desktop render down to fit, like Bluecore.
+  // Also stays above the template's own widest mobile breakpoint (e.g. "max-width: 700px").
+  const DESKTOP_MIN_W = 640;
+  function desktopWidth(html) {
+    let bp = 0;
+    (String(html).match(/@media[^{]*max-width\s*:\s*(\d{3,4})px/gi) || []).forEach((m) => {
+      const n = parseInt(m.replace(/^[\s\S]*max-width\s*:\s*/i, ''), 10);
+      if (n <= 1000 && n > bp) bp = n;
+    });
+    return Math.max(builtWidth(html), DESKTOP_MIN_W, bp ? bp + 20 : 0);
   }
 
   // Natural content size of a same-origin (sandboxed, no scripts) srcdoc iframe.
@@ -1380,7 +1393,7 @@
     // The email: same safe display as the popup (no scripts, trackers neutralized).
     const ifr = el.querySelector('iframe');
     let mode = 'desktop';
-    const builtW = builtWidth(r.html);
+    const builtW = desktopWidth(r.html);
     const natural = { w: builtW, h: 400 };
     const layout = () => {
       if (mode === 'mobile') {
@@ -2129,8 +2142,10 @@
       const ifr = document.createElement('iframe');
       // No allow-scripts: email HTML cannot run JS. allow-same-origin lets us measure its size.
       ifr.setAttribute('sandbox', 'allow-same-origin');
-      // Render at real desktop width, then scale down uniformly to the card width (no distortion).
-      let natural = { w: 600, h: 1200 };
+      // Render at the template's real desktop width (so its desktop layout is used, not the mobile
+      // breakpoint), then scale down uniformly to the card width (no distortion).
+      const baseW = desktopWidth(r.html);
+      let natural = { w: baseW, h: 1200 };
       const layout = () => {
         const scale = Math.min(1, (frame.clientWidth || 300) / natural.w);
         ifr.style.width = natural.w + 'px';
@@ -2138,10 +2153,10 @@
         ifr.style.transform = `scale(${scale})`;
         frame.style.height = Math.min(natural.h * scale, CFG.cardMaxHeight) + 'px';
       };
-      ifr.style.width = '600px';
+      ifr.style.width = baseW + 'px';
       ifr.style.height = '1200px';
       frame.appendChild(ifr);
-      watchSize(ifr, (s) => { natural = { w: Math.max(600, s.w), h: s.h }; layout(); });
+      watchSize(ifr, (s) => { natural = { w: Math.min(Math.max(baseW, s.w), 1400), h: s.h }; layout(); });
       try { new ResizeObserver(layout).observe(frame); } catch (e) { /* ignore */ }
       ifr.srcdoc = neutralizeTrackers(r.html);
       layout();
@@ -2245,7 +2260,7 @@
         subj.innerHTML = `<div class="ps-msub"><b>Subject:</b> ${esc(r.subject || '(empty)')}</div>${r.preHeader ? `<div class="ps-mpre">${esc(r.preHeader)}</div>` : ''}`;
         slide.innerHTML = `<div class="ps-mframe">${phoneWrap('<iframe sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email proof"></iframe>')}</div>`;
         ifr = slide.querySelector('iframe');
-        builtW = builtWidth(r.html);
+        builtW = desktopWidth(r.html);
         natural = { w: builtW, h: 400 };
         layout();
         const mine = ifr;
