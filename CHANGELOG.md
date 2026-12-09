@@ -1,5 +1,14 @@
 # Changelog
 
+## Production 1.3.0 (= pre-prod 1.2.31): designs at a glance
+
+- **Design badges:** every distinct email in the sample gets a letter and colour ("(A) 5 proofs"). Two proofs are the same design when the customer sees the same text and images; link destinations, tracking codes and email addresses are ignored. A is the design with the most proofs.
+- **Design tooltips** compare each design with Design A in plain words ("Some text differs", "Some images differ"; an image counts as different only when the picture differs, not just the file name) and say when only the email address changes between proofs.
+- **Proofs ordered by design** (A, then B, C, ...), with a short glide-and-sparkle animation as they sort once rendering finishes. A **Design** dropdown on the right shows a single design. Hovering a card outlines every proof of the same design.
+- **Audience size** in the top line ("your ~1.2M customers in <segment>").
+- **Desktop layout in the grid:** proofs render at the template's desktop width and scale to fit, so responsive templates no longer show their mobile layout.
+- **Loading:** cards rotate "Filling in their details…", "Personalizing their email…", "Almost ready…"; the previous proofs' details are cleared while a new segment loads; smaller spinner, larger message.
+
 ## Pre-prod 1.2.31
 
 - Slower sorting animation: each card glides for 1.6 s (was 0.9 s), cards start 90 ms apart (was 45 ms), and the sparkles last a little longer.
