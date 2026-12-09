@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.28
+// @version      1.2.29
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.28';
+  const VERSION = '1.2.29';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -703,6 +703,23 @@
         { transform: `translate(${Math.cos(ang) * 30}px, ${Math.sin(ang) * 30 - 10}px) scale(0) rotate(180deg)`, opacity: 0 },
       ], { duration: 800 + Math.random() * 300, delay: i * 50, easing: 'ease-out' }).onfinish = () => sp.remove();
     }
+  }
+
+  // Waiting message on each card while IO renders it, in order and repeating. One timer for all cards;
+  // it stops by itself once no card is waiting.
+  const CARD_WAIT = ['Filling in their details…', 'Personalizing their email…', 'Almost ready…'];
+  let cardWaitTimer = null;
+  function rotateCardWait(root) {
+    if (cardWaitTimer) return;
+    cardWaitTimer = setInterval(() => {
+      const els = root.querySelectorAll('.ps-rot');
+      if (!els.length) { clearInterval(cardWaitTimer); cardWaitTimer = null; return; }
+      els.forEach((el) => {
+        const k = (Number(el.dataset.k) + 1) % CARD_WAIT.length;
+        el.dataset.k = k;
+        el.textContent = CARD_WAIT[k];
+      });
+    }, 1800);
   }
 
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
@@ -1972,11 +1989,12 @@
         c.innerHTML = `<div class="ps-ch">${who}<span class="sz">…</span></div><span class="ps-ver"></span>
           <div class="ps-flags"></div><div class="ps-dnote"></div>
           <div class="ps-sub"><b>Subject:</b> <span class="sj">…</span></div>
-          <div class="ps-frame"><div class="ps-load">Rendering…</div></div>`;
+          <div class="ps-frame"><div class="ps-load ps-rot" data-k="0">${CARD_WAIT[0]}</div></div>`;
         grid.appendChild(c);
         added.push(c);
         return c;
       });
+      rotateCardWait(ov);
       done = cards.length - added.length;
       progress();
       if (added.length && opts.append) {

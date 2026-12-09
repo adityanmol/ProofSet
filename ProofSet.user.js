@@ -703,6 +703,23 @@
     }
   }
 
+  // Waiting message on each card while IO renders it, in order and repeating. One timer for all cards;
+  // it stops by itself once no card is waiting.
+  const CARD_WAIT = ['Filling in their details…', 'Personalizing their email…', 'Almost ready…'];
+  let cardWaitTimer = null;
+  function rotateCardWait(root) {
+    if (cardWaitTimer) return;
+    cardWaitTimer = setInterval(() => {
+      const els = root.querySelectorAll('.ps-rot');
+      if (!els.length) { clearInterval(cardWaitTimer); cardWaitTimer = null; return; }
+      els.forEach((el) => {
+        const k = (Number(el.dataset.k) + 1) % CARD_WAIT.length;
+        el.dataset.k = k;
+        el.textContent = CARD_WAIT[k];
+      });
+    }, 1800);
+  }
+
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
@@ -1970,11 +1987,12 @@
         c.innerHTML = `<div class="ps-ch">${who}<span class="sz">…</span></div><span class="ps-ver"></span>
           <div class="ps-flags"></div><div class="ps-dnote"></div>
           <div class="ps-sub"><b>Subject:</b> <span class="sj">…</span></div>
-          <div class="ps-frame"><div class="ps-load">Rendering…</div></div>`;
+          <div class="ps-frame"><div class="ps-load ps-rot" data-k="0">${CARD_WAIT[0]}</div></div>`;
         grid.appendChild(c);
         added.push(c);
         return c;
       });
+      rotateCardWait(ov);
       done = cards.length - added.length;
       progress();
       if (added.length && opts.append) {

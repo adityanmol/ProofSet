@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.29
+
+- Cards waiting for IO now rotate "Filling in their details…", "Personalizing their email…", "Almost ready…" (every 1.8 s) instead of "Rendering…". One timer for all cards, stopped once every card has rendered.
+
 ## Pre-prod 1.2.28
 
 - Sorting animation: once the proofs finish rendering (and after "Load more proofs"), cards glide from where they rendered to their place in design order. Moving cards lift, tilt slightly and glow in their design colour, then land with a few sparkles. Uses the Web Animations API (no extra calls, nothing kept running afterwards) and is skipped when the viewer's system asks for reduced motion. Changing the Design dropdown does not animate.
