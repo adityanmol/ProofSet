@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.29
+// @version      1.2.30
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.29';
+  const VERSION = '1.2.30';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -1008,7 +1008,6 @@
   .ps-dsel{height:30px;border:1px solid #c9d0d9;border-radius:4px;padding:0 8px;font-family:inherit;font-size:13px;color:#2c3546;background:#fff}
   .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
   .ps-dnote:empty{display:none}
-  .ps-card.ps-dim{opacity:.3}
   .ps-card.ps-hl{box-shadow:0 0 0 1px var(--dc)}
   .ps-card.ps-off{display:none}
   .ps-card.ps-new{animation:ps-in .4s cubic-bezier(.2,.8,.2,1) backwards}
@@ -2096,12 +2095,11 @@
         }
       });
 
-      // Hovering a card or a chip lights up every proof with the same design and dims the rest.
+      // Hovering a card outlines every proof with the same design (no dimming: proofs are already ordered by design).
       function highlight(letter) {
         [...grid.querySelectorAll('.ps-card')].forEach((c) => {
           const on = !!letter && c._psDesign === letter;
           c.classList.toggle('ps-hl', on);
-          c.classList.toggle('ps-dim', !!letter && !on);
         });
       }
 

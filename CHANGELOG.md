@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.30
+
+- Hovering a card no longer dims proofs of other designs (they are already ordered by design). The 1px outline on every proof of the hovered design stays.
+
 ## Pre-prod 1.2.29
 
 - Cards waiting for IO now rotate "Filling in their details…", "Personalizing their email…", "Almost ready…" (every 1.8 s) instead of "Rendering…". One timer for all cards, stopped once every card has rendered.
