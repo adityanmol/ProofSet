@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.31
+
+- Slower sorting animation: each card glides for 1.6 s (was 0.9 s), cards start 90 ms apart (was 45 ms), and the sparkles last a little longer.
+
 ## Pre-prod 1.2.30
 
 - Hovering a card no longer dims proofs of other designs (they are already ordered by design). The 1px outline on every proof of the hovered design stays.

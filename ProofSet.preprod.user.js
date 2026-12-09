@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.30
+// @version      1.2.31
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.30';
+  const VERSION = '1.2.31';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -675,16 +675,16 @@
       const dy = a.top - b.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
       const col = getComputedStyle(c).getPropertyValue('--dc').trim() || '#0a2ecc';
-      const delay = Math.min(k++ * 45, 400);
+      const delay = Math.min(k++ * 90, 800);
       c.style.zIndex = '3';
       const anim = c.animate([
         { transform: `translate(${dx}px, ${dy}px) scale(1)`, boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
         { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 18}px) scale(1.05) rotate(${dx > 0 ? -1.5 : 1.5}deg)`, boxShadow: `0 22px 44px rgba(17,24,39,.22), 0 0 0 2px ${col}, 0 0 28px ${col}`, offset: 0.45 },
         { transform: 'translate(0, 0) scale(1)', boxShadow: `0 0 0 1px ${col}, 0 0 18px ${col}`, offset: 0.85 },
         { transform: 'none', boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
-      ], { duration: 900, delay, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'backwards' });
+      ], { duration: 1600, delay, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'backwards' });
       anim.onfinish = anim.oncancel = () => { c.style.zIndex = ''; };
-      setTimeout(() => sparkle(c, col), delay + 650);
+      setTimeout(() => sparkle(c, col), delay + 1150);
     });
   }
   function sparkle(card, col) {
@@ -701,7 +701,7 @@
         { transform: 'translate(0,0) scale(0) rotate(0deg)', opacity: 0 },
         { transform: `translate(${Math.cos(ang) * 14}px, ${Math.sin(ang) * 14}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: 0.35 },
         { transform: `translate(${Math.cos(ang) * 30}px, ${Math.sin(ang) * 30 - 10}px) scale(0) rotate(180deg)`, opacity: 0 },
-      ], { duration: 800 + Math.random() * 300, delay: i * 50, easing: 'ease-out' }).onfinish = () => sp.remove();
+      ], { duration: 1100 + Math.random() * 400, delay: i * 70, easing: 'ease-out' }).onfinish = () => sp.remove();
     }
   }
 
