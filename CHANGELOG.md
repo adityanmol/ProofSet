@@ -1,5 +1,10 @@
 # Changelog
 
+## Production 1.3.1 / pre-prod 1.2.32: moved to BlueOne
+
+- ProofSet now lives in [TriggerMail/BlueOne](https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset) and installs from the BlueOne Pages site as a loader + SHA-256-pinned bundle: <https://triggermail.github.io/BlueOne/tools/proofset/installation/>.
+- This repo's install files now point their update URLs to that site, so existing installs move over on their next Tampermonkey update. No change to what ProofSet does or how it looks.
+
 ## Production 1.3.0 (= pre-prod 1.2.31): designs at a glance
 
 - **Design badges:** every distinct email in the sample gets a letter and colour ("(A) 5 proofs"). Two proofs are the same design when the customer sees the same text and images; link destinations, tracking codes and email addresses are ignored. A is the design with the most proofs.

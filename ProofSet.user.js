@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         ProofSet (IO multi-user proofs)
 // @namespace    bluecore.cam.proofset
-// @version      1.3.0
+// @version      1.3.1
 // @description  Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
 // @run-at       document-idle
 // @grant        none
-// @homepageURL  https://github.com/adityanmol/ProofSet
-// @updateURL    https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js
-// @downloadURL  https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js
+// @homepageURL  https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset
+// @updateURL    https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.meta.js
+// @downloadURL  https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js
 // ==/UserScript==
 
 /*
@@ -48,10 +48,11 @@
   const CHANNEL = 'prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
+  // The install file on the BlueOne GitHub Pages site (a small loader; its header carries @version).
   const UPDATE_URL = IS_PROD
-    ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
-    : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
+    ? 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js'
+    : 'https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js';
 
   const CFG = {
     sampleSize: 8, // proofs per batch; "Load more proofs" adds another batch

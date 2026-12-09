@@ -6,12 +6,14 @@ Bluecore shows proofs of a campaign for several customers from its audience on t
 
 ProofSet is a separate project from Proofly (email client rendering). The two may be combined later.
 
-Current stable version: **1.3.0** (= pre-prod 1.2.31). Pre-prod: 1.2.31.
+Current stable version: **1.3.1** (= pre-prod 1.2.32). Pre-prod: 1.2.32.
+
+> **ProofSet has moved to [TriggerMail/BlueOne](https://github.com/TriggerMail/BlueOne/tree/main/tools/proofset).** Install from <https://triggermail.github.io/BlueOne/tools/proofset/installation/>. Installs from this repo's raw links move over by themselves on their next update.
 
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) in Chrome.
-2. Open the install link: <https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js> and click **Install** in the Tampermonkey tab that opens.
+2. Open the install link: <https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset.user.js> and click **Install** in the Tampermonkey tab that opens.
 3. Open any IO panel (`https://<panel>.inone.useinsider.com`).
 
 Updates: the script declares `@updateURL`, so Tampermonkey picks up new versions pushed to `main` on its regular update check (or via Tampermonkey > Utilities > Check for userscript updates).
@@ -24,7 +26,7 @@ To release: bump `@version` and `const VERSION` together in `ProofSet.user.js` (
 
 ### Pre-prod build
 
-Install link: <https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js>
+Install link: <https://triggermail.github.io/BlueOne/tools/proofset/installation/proofset-preprod.user.js>
 
 - Installs **alongside** production: its own name ("ProofSet (pre-prod)"), its own namespace and its own update URL (the `pre-prod` branch), so it never replaces or downgrades the production install.
 - The footer button has a dashed border and a **PRE** badge; the drawer shows "pre-prod" next to the version.

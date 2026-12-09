@@ -11,21 +11,24 @@
  *
  * Versions: production and pre-prod are numbered separately, in versions.json.
  *   prod    = @version / const VERSION in ProofSet.user.js (what main serves)
- *   preprod = written into ProofSet.preprod.user.js by this script (what pre-prod serves)
+ *   preprod = written into ProofSet.preprod.user.js by this script (what proofset-preprod serves)
  * Each line only ever goes up, so Tampermonkey auto-updates both.
  *
  * The pre-prod build installs side by side with production in Tampermonkey:
- * its own name and namespace, its own update URL (the pre-prod branch), a "PRE"
+ * its own name and namespace, its own install / update URLs (proofset-preprod.* on the Pages site,
+ * built from the proofset-preprod branch), a "PRE"
  * badge on the footer button, and "pre-prod" next to the version in the drawer.
  * No dependencies; Node 16+.
  */
 const fs = require('fs');
 const path = require('path');
 
-const REPO_RAW = 'https://raw.githubusercontent.com/adityanmol/ProofSet';
+// Installs and updates come from the BlueOne GitHub Pages site (see installation/build-loader.mjs).
+const SITE = 'https://triggermail.github.io/BlueOne/tools/proofset/installation';
 const SRC = path.join(__dirname, 'ProofSet.user.js');
 const OUT = path.join(__dirname, 'ProofSet.preprod.user.js');
-const PRE_URL = `${REPO_RAW}/pre-prod/ProofSet.preprod.user.js`;
+const PRE_URL = `${SITE}/proofset-preprod.user.js`;
+const PRE_META = `${SITE}/proofset-preprod.meta.js`;
 const VERSIONS = path.join(__dirname, 'versions.json');
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
@@ -68,7 +71,7 @@ function build(versions) {
   s = replaceOnce(s, /^\/\/ @name\s+.*$/m, '// @name         ProofSet (pre-prod)', '@name');
   s = replaceOnce(s, /^\/\/ @namespace\s+.*$/m, '// @namespace    bluecore.cam.proofset.preprod', '@namespace');
   s = replaceOnce(s, /^\/\/ @description\s+(.*)$/m, '// @description  [pre-prod] $1', '@description');
-  s = replaceOnce(s, /^\/\/ @updateURL\s+.*$/m, `// @updateURL    ${PRE_URL}`, '@updateURL');
+  s = replaceOnce(s, /^\/\/ @updateURL\s+.*$/m, `// @updateURL    ${PRE_META}`, '@updateURL');
   s = replaceOnce(s, /^\/\/ @downloadURL\s+.*$/m, `// @downloadURL  ${PRE_URL}`, '@downloadURL');
   s = replaceOnce(s, /^(\s*)const CHANNEL = 'prod';$/m, "$1const CHANNEL = 'pre-prod';", 'CHANNEL');
   s = replaceOnce(s, /^\/\/ ==\/UserScript==$/m,
