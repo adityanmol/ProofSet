@@ -1,5 +1,12 @@
 # Changelog
 
+## Pre-prod 1.2.25
+
+- Hover highlight on proof cards is a 1px border (was 3px).
+- Proofs open in "All proofs". The design filter shows only in "Group by design", right aligned, always as a dropdown ("All designs", "Design A (5 proofs)", ...). Switching back to "All proofs" clears the filter.
+- While new proofs load, the previous proofs' summary line, view switch and design filter are hidden.
+- Loading screen: smaller spinner and status text, larger rotating message.
+
 ## Pre-prod 1.2.24
 
 - Simpler design tooltips (design badge, group heading and design chips), one idea per line, for example:

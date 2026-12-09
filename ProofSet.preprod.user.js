@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.24
+// @version      1.2.25
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.24';
+  const VERSION = '1.2.25';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -931,8 +931,8 @@
   .ps-flag.err{background:#fee2e2;color:#b91c1c}.ps-flag.warn{background:#fef3c7;color:#92400e}.ps-flag.info{background:#e0e7ff;color:#3730a3}.ps-flag.ver{background:#dae1fb;color:#0a2ecc;font-weight:600}
   .ps-ver:empty{display:none}
   .ps-busy{display:flex;flex-direction:column;align-items:center;gap:10px}
-  .ps-stage{font-weight:600;color:#111827}.ps-fun{font-size:13px;color:#6b7280;font-style:italic}
-  .ps-spin{width:28px;height:28px;border:3px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
+  .ps-stage{font-size:12px;font-weight:600;color:#656f85}.ps-fun{font-size:16px;color:#2c3546;font-style:italic}
+  .ps-spin{width:20px;height:20px;border:2px solid #dae1fb;border-top-color:#0a2ecc;border-radius:50%;animation:ps-r .8s linear infinite}
   .ps-spin.sm{display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:-1px;margin-right:6px}
   @keyframes ps-r{to{transform:rotate(360deg)}}
   .ps-aud input:disabled{background:#f9fafb}
@@ -949,7 +949,7 @@
   .ps-dnote{padding:8px 12px 0;font-size:12px;color:#656f85}
   .ps-dnote:empty{display:none}
   .ps-card.ps-dim{opacity:.3}
-  .ps-card.ps-hl{box-shadow:0 0 0 3px var(--dc)}
+  .ps-card.ps-hl{box-shadow:0 0 0 1px var(--dc)}
   .ps-card.ps-off,.ps-card.ps-stk{display:none}
   .ps-ghead{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid #e1e5ea;margin-bottom:-14px}
   .ps-ghead:first-child{border-top:0;padding-top:0}
@@ -959,7 +959,7 @@
   .ps-gmore{border:1px dashed #b7c3f7;border-radius:6px;background:#fff;color:#0a2ecc;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:160px}
   .ps-gmore:hover{background:#eef1fd}
   .ps-gmore b{font-size:22px}.ps-gmore span{font-size:12px;color:#656f85}
-  .ps-dchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 14px;font-size:12px;color:#656f85}
+  .ps-dchips{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:-4px 0 14px;font-size:12px;color:#656f85}
   .ps-dchips button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid #c9d0d9;background:#fff;color:#2c3546;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
   .ps-dchips button.all{padding:0 12px}
   .ps-dchips button.on{border-color:#2c3546;box-shadow:0 0 0 1px #2c3546;background:#f3f5fa}
@@ -1752,6 +1752,10 @@
     };
     function showLoading(stage) {
       stopLoading();
+      // Nothing from the previous proofs stays on screen while new ones load.
+      $('ps-meta').innerHTML = '';
+      $('ps-sort').hidden = true;
+      $('ps-dchips').hidden = true;
       let i = Math.floor(Math.random() * FUN.length);
       $('ps-body').innerHTML = `<div class="ps-empty ps-busy"><div class="ps-spin"></div>
         <div class="ps-stage">${esc(stage)}</div><div class="ps-fun">${esc(FUN[i])}</div></div>`;
@@ -2105,8 +2109,11 @@
         b.onclick = () => {
           if (b.dataset.m === (grid._psView || 'all')) return; // already showing: nothing to do
           grid._psView = b.dataset.m;
+          if (b.dataset.m !== 'group') grid._psFilter = ''; // "All proofs" always shows every proof
           applyView();
           paintSeg();
+          paintChips();
+          chips.hidden = !canGroup || b.dataset.m !== 'group';
         };
       });
       const chips = $('ps-dchips');
@@ -2116,38 +2123,24 @@
       const paintChips = () => {
         const f = grid._psFilter || '';
         const setFilter = (v) => { grid._psFilter = v; applyView(); paintChips(); };
-        if (shared.length > 5) {
-          // Many shared designs: one dropdown instead of a long row of chips.
-          chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
-            + `<option value="">All (${proofsWord(rendered)})</option>`
-            + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
-            + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
-            + '</select>';
-          chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
-          return;
-        }
-        chips.innerHTML = '<span>Designs</span>'
-          + `<button type="button" class="all${f ? '' : ' on'}" aria-pressed="${!f}">All</button>`
-          + (designs.length <= 8 ? designs : shared).map((d) => `<button type="button" data-d="${d.letter}" class="${f === d.letter ? 'on' : ''}" aria-pressed="${f === d.letter}" style="--dc:${d.color}" data-dl="${d.letter}" title="${esc(designTip(d))}" aria-label="Design ${d.letter}, ${proofsWord(d.n)}"><i aria-hidden="true">${d.letter}</i>x${d.n}</button>`).join('')
-          + (designs.length > 8 && solo.length
-            ? `<button type="button" data-d="${SOLO}" class="all${f === SOLO ? ' on' : ''}" aria-pressed="${f === SOLO}" title="${esc(`Designs ${soloLetters(99)}: each one is seen by only one customer in this sample`)}">`
-              + solo.slice(0, 3).map((d) => `<i aria-hidden="true" style="--dc:${d.color}">${d.letter}</i>`).join('')
-              + (solo.length > 3 ? `+${solo.length - 3} ` : '') + '· 1 proof each</button>'
-            : '');
-        chips.querySelectorAll('button').forEach((b) => {
-          const v = b.dataset.d || '';
-          b.onclick = () => setFilter(v && grid._psFilter !== v ? v : '');
-          if (v && v !== SOLO) { b.onmouseenter = () => highlight(v); b.onmouseleave = () => highlight(''); }
-        });
+        // Always a dropdown, shown only in "Group by design".
+        chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
+          + `<option value="">All designs (${proofsWord(rendered)})</option>`
+          + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
+          + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
+          + '</select>';
+        chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
       };
+      const canGroup = !view.test && rendered >= 2 && shared.length > 0;
+      if ((grid._psView || 'all') !== 'group') grid._psFilter = '';
       const fNow = grid._psFilter || '';
       if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
       applyView();
       paintSeg();
       paintChips();
       // Nothing to group when no design is shared: chips and the view switch stay hidden.
-      sortBox.hidden = view.test || rendered < 2 || !shared.length;
-      chips.hidden = view.test || rendered < 2 || !shared.length;
+      sortBox.hidden = !canGroup;
+      chips.hidden = !canGroup || (grid._psView || 'all') !== 'group';
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;
