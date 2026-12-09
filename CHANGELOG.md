@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.27
+
+- Removed the "All proofs | Group by design" switch and the grouped view (section headings, "+N more" stacks). Proofs are already ordered by design (A first, then B, C, ...), so one view is enough.
+- The **Design** dropdown now sits on the right of the header in that single view, shown whenever the sample has more than one design, to show just one design.
+
 ## Pre-prod 1.2.26
 
 - Design tooltips no longer say "Same text and images across these N proofs"; when only the email address changes between a design's proofs they say "Only the email address changes between these proofs."

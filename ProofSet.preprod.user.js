@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ProofSet (pre-prod)
 // @namespace    bluecore.cam.proofset.preprod
-// @version      1.2.26
+// @version      1.2.27
 // @description  [pre-prod] Bluecore-style proof set inside the InsiderOne email editor: previews the email for a sample of customers in the campaign audience, 8 at a time.
 // @author       Aditya Anmol
 // @match        https://*.inone.useinsider.com/*
@@ -50,7 +50,7 @@
   const CHANNEL = 'pre-prod';
   const IS_PROD = CHANNEL === 'prod';
   // Must match @version in the header (build.js checks this).
-  const VERSION = '1.2.26';
+  const VERSION = '1.2.27';
   const UPDATE_URL = IS_PROD
     ? 'https://raw.githubusercontent.com/adityanmol/ProofSet/main/ProofSet.user.js'
     : 'https://raw.githubusercontent.com/adityanmol/ProofSet/pre-prod/ProofSet.preprod.user.js';
@@ -878,12 +878,6 @@
   .ps-meta .l2 b{color:#111827}
   .ps-sort{display:flex;align-items:center;gap:6px;font-size:12px;color:#656f85;white-space:nowrap}
   .ps-sort[hidden]{display:none}
-  .ps-seg button:disabled{opacity:.45;cursor:not-allowed;background:#fff}
-  .ps-seg{display:inline-flex;border:1px solid #b7c3f7;border-radius:4px;overflow:hidden}
-  .ps-seg button{height:26px;padding:0 10px;border:0;background:#fff;color:#0a2ecc;font-family:inherit;font-size:12px;cursor:pointer}
-  .ps-seg button + button{border-left:1px solid #b7c3f7}
-  .ps-seg button:hover{background:#eef1fd}
-  .ps-seg button.on{background:#0a2ecc;color:#fff}
   .ps-audpick{position:relative}
   .ps-audbtn{display:inline-flex;align-items:center;gap:6px;max-width:260px;border:0;background:none;padding:0;color:#0a2ecc;font-family:inherit;font-size:13px;cursor:pointer}
   .ps-audbtn .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -950,20 +944,7 @@
   .ps-dnote:empty{display:none}
   .ps-card.ps-dim{opacity:.3}
   .ps-card.ps-hl{box-shadow:0 0 0 1px var(--dc)}
-  .ps-card.ps-off,.ps-card.ps-stk{display:none}
-  .ps-ghead{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid #e1e5ea;margin-bottom:-14px}
-  .ps-ghead:first-child{border-top:0;padding-top:0}
-  .ps-ghead .t{font-size:14px;font-weight:600;color:#2c3546}
-  .ps-ghead .n{font-size:12px;color:#656f85}
-  .ps-ghead[hidden],.ps-gmore[hidden],.ps-dchips[hidden]{display:none}
-  .ps-gmore{border:1px dashed #b7c3f7;border-radius:6px;background:#fff;color:#0a2ecc;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:160px}
-  .ps-gmore:hover{background:#eef1fd}
-  .ps-gmore b{font-size:22px}.ps-gmore span{font-size:12px;color:#656f85}
-  .ps-dchips{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin:-4px 0 14px;font-size:12px;color:#656f85}
-  .ps-dchips button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px 0 4px;border-radius:15px;border:1px solid #c9d0d9;background:#fff;color:#2c3546;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
-  .ps-dchips button.all{padding:0 12px}
-  .ps-dchips button.on{border-color:#2c3546;box-shadow:0 0 0 1px #2c3546;background:#f3f5fa}
-  .ps-dchips button i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;box-sizing:border-box;border-radius:11px;background:var(--dc);color:#fff;font-size:11px}
+  .ps-card.ps-off{display:none}
   .ps-card.ps-new{animation:ps-in .4s cubic-bezier(.2,.8,.2,1) backwards}
   @keyframes ps-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.ps-card.ps-new{animation:none}}
@@ -1661,11 +1642,8 @@
         </div>
         <div class="ps-bar">
           <div class="ps-meta" id="ps-meta"></div>
-          <div class="ps-sort" id="ps-sort" hidden>
-            <span class="ps-seg" role="group" aria-label="Proof view"><button type="button" data-m="all">All proofs</button><button type="button" data-m="group">Group by design</button></span>
-          </div>
+          <div class="ps-sort" id="ps-sort" hidden></div>
         </div>
-        <div class="ps-dchips" id="ps-dchips" hidden></div>
         <div id="ps-body"></div>
       </div>`;
     document.body.appendChild(ov);
@@ -1755,7 +1733,6 @@
       // Nothing from the previous proofs stays on screen while new ones load.
       $('ps-meta').innerHTML = '';
       $('ps-sort').hidden = true;
-      $('ps-dchips').hidden = true;
       let i = Math.floor(Math.random() * FUN.length);
       $('ps-body').innerHTML = `<div class="ps-empty ps-busy"><div class="ps-spin"></div>
         <div class="ps-stage">${esc(stage)}</div><div class="ps-fun">${esc(FUN[i])}</div></div>`;
@@ -1912,7 +1889,6 @@
 
       stopLoading();
       $('ps-sort').hidden = true;
-      if (!opts.append) $('ps-dchips').hidden = true;
       let done = 0;
       const progress = () => {
         $('ps-meta').innerHTML = `<span class="ps-spin sm"></span> Rendering proofs: <b>${done} of ${users.length}</b> ready. ${esc(FUN[done % FUN.length])}`;
@@ -2062,87 +2038,34 @@
         });
       }
 
-      // View: "All proofs" (default, every proof, Design A first) or "Group by design"
-      // (one section per design, most proofs first; extra proofs stack behind a "+N more" tile).
-      // Design chips filter to one design. A segmented control: clicking the active option does nothing.
+      // One view: every proof ordered by design (A first, then B, C, ...; failed proofs last; sample order
+      // within a design). The Design dropdown on the right shows just one design.
       const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
-      const open = grid._psOpen || (grid._psOpen = new Set());
       const applyView = () => {
-        const mode = grid._psView || 'all';
         const filter = grid._psFilter || '';
-        grid.querySelectorAll('.ps-ghead,.ps-gmore').forEach((n) => n.remove());
+        const rank = (it) => (it.d ? it.d.idx : Infinity);
         items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
-        items.forEach((it) => it.card.classList.remove('ps-stk'));
-        if (mode !== 'group') {
-          // Design A's proofs first, then B, C, ...; failed proofs last. Within a design, sample order.
-          const rank = (it) => (it.d ? it.d.idx : Infinity);
-          items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
-          return;
-        }
-        const order = designs.slice().sort((a, b) => a.idx - b.idx);
-        order.forEach((d) => {
-          const mine = items.filter((it) => it.d === d).sort((a, b) => a.i - b.i);
-          const head = document.createElement('div');
-          head.className = 'ps-ghead';
-          head.hidden = !inFilter(d, filter);
-          head.innerHTML = `<span class="ps-dz" style="--dc:${d.color}"><i>${d.letter}</i>Design ${d.letter} · ${proofsWord(d.n)}</span>`;
-          head.dataset.dl = d.letter;
-          head.title = designTip(d);
-          grid.appendChild(head);
-          const isOpen = open.has(d.letter);
-          mine.forEach((it, k) => { grid.appendChild(it.card); if (k > 0 && !isOpen) it.card.classList.add('ps-stk'); });
-          if (mine.length > 1) {
-            const more = document.createElement('button');
-            more.type = 'button';
-            more.className = 'ps-gmore';
-            more.hidden = head.hidden;
-            more.innerHTML = isOpen ? '<b>Less</b><span>Collapse this design</span>' : `<b>+${mine.length - 1}</b><span>${mine.length - 1 === 1 ? '1 more proof' : `${mine.length - 1} more proofs`}</span>`;
-            more.setAttribute('aria-expanded', String(isOpen));
-            more.onclick = () => { if (open.has(d.letter)) open.delete(d.letter); else open.add(d.letter); applyView(); };
-            grid.appendChild(more);
-          }
-        });
-        items.filter((it) => !it.d).forEach((it) => grid.appendChild(it.card)); // failed proofs last
+        items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
       };
       const sortBox = $('ps-sort');
-      const segBtns = [...sortBox.querySelectorAll('button')];
-      const paintSeg = () => segBtns.forEach((b) => { const on = b.dataset.m === (grid._psView || 'all'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-      segBtns.forEach((b) => {
-        b.onclick = () => {
-          if (b.dataset.m === (grid._psView || 'all')) return; // already showing: nothing to do
-          grid._psView = b.dataset.m;
-          if (b.dataset.m !== 'group') grid._psFilter = ''; // "All proofs" always shows every proof
-          applyView();
-          paintSeg();
-          paintChips();
-          chips.hidden = !canGroup || b.dataset.m !== 'group';
-        };
-      });
-      const chips = $('ps-dchips');
-      // Up to 8 designs: one chip each. More: chips for designs shared by 2+ proofs, and one chip
-      // listing the single-proof designs' letters ("C D F +6 · 1 proof each").
+      // Up to 8 designs: one option each. More: options for designs shared by 2+ proofs, and one option
+      // for the single-proof designs ("C, D, F +6 · 1 proof each").
       const soloLetters = (max) => solo.slice(0, max).map((d) => d.letter).join(', ') + (solo.length > max ? ` +${solo.length - max}` : '');
-      const paintChips = () => {
+      const paintFilter = () => {
         const f = grid._psFilter || '';
-        const setFilter = (v) => { grid._psFilter = v; applyView(); paintChips(); };
-        // Always a dropdown, shown only in "Group by design".
-        chips.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
+        sortBox.innerHTML = '<label for="ps-dsel">Design</label><select id="ps-dsel" class="ps-dsel">'
           + `<option value="">All designs (${proofsWord(rendered)})</option>`
           + (designs.length <= 8 ? designs : shared).map((d) => `<option value="${d.letter}"${f === d.letter ? ' selected' : ''}>Design ${d.letter} (${proofsWord(d.n)})</option>`).join('')
           + (designs.length > 8 && solo.length ? `<option value="${SOLO}"${f === SOLO ? ' selected' : ''}>${esc(soloLetters(99))} · 1 proof each</option>` : '')
           + '</select>';
-        chips.querySelector('select').onchange = (e) => setFilter(e.target.value);
+        sortBox.querySelector('select').onchange = (e) => { grid._psFilter = e.target.value; applyView(); };
       };
-      const canGroup = !view.test && rendered >= 2 && shared.length > 0;
-      if ((grid._psView || 'all') !== 'group') grid._psFilter = '';
       const fNow = grid._psFilter || '';
       if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
       applyView();
-      paintSeg();
-      paintChips();
-      // Nothing to group when no design is shared: chips and the view switch stay hidden.
-      sortBox.hidden = !canGroup;
-      chips.hidden = !canGroup || (grid._psView || 'all') !== 'group';
+      paintFilter();
+      // Only worth filtering when the sample has more than one design.
+      sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
 
       const ok = results.filter((r) => !r.error && r.bytes);
       const avg = ok.length ? ok.reduce((a, r) => a + r.bytes, 0) / ok.length : 0;
