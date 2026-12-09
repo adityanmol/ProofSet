@@ -2010,7 +2010,7 @@
               : d.imgDiff ? `Some images differ from Design ${refD.letter}.`
                 : `Looks the same as Design ${refD.letter}; only an image file name differs.`);
         }
-        if (d.n > 1) lines.push(d.emailOnly ? `Same text and images across these ${d.n} proofs; only the email address changes.` : `Same text and images across these ${d.n} proofs.`);
+        if (d.emailOnly) lines.push('Only the email address changes between these proofs.');
         return lines.join('\n');
       };
       const paintTips = () => document.querySelectorAll('[data-dl]').forEach((el) => {
@@ -2060,7 +2060,7 @@
         });
       }
 
-      // View: "All proofs" (default, every proof in its original order) or "Group by design"
+      // View: "All proofs" (default, every proof, Design A first) or "Group by design"
       // (one section per design, most proofs first; extra proofs stack behind a "+N more" tile).
       // Design chips filter to one design. A segmented control: clicking the active option does nothing.
       const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
@@ -2072,10 +2072,12 @@
         items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
         items.forEach((it) => it.card.classList.remove('ps-stk'));
         if (mode !== 'group') {
-          items.slice().sort((a, b) => a.i - b.i).forEach((it) => grid.appendChild(it.card));
+          // Design A's proofs first, then B, C, ...; failed proofs last. Within a design, sample order.
+          const rank = (it) => (it.d ? it.d.idx : Infinity);
+          items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
           return;
         }
-        const order = designs.slice().sort((a, b) => b.n - a.n || a.idx - b.idx);
+        const order = designs.slice().sort((a, b) => a.idx - b.idx);
         order.forEach((d) => {
           const mine = items.filter((it) => it.d === d).sort((a, b) => a.i - b.i);
           const head = document.createElement('div');

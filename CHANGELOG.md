@@ -1,5 +1,10 @@
 # Changelog
 
+## Pre-prod 1.2.26
+
+- Design tooltips no longer say "Same text and images across these N proofs"; when only the email address changes between a design's proofs they say "Only the email address changes between these proofs."
+- Proofs are always ordered by design: Design A first, then B, C, ... in both "All proofs" and "Group by design" (single-proof designs included). Failed proofs come last.
+
 ## Pre-prod 1.2.25
 
 - Hover highlight on proof cards is a 1px border (was 3px).
