@@ -1,5 +1,9 @@
 # Changelog
 
+## Pre-prod 1.2.28
+
+- Sorting animation: once the proofs finish rendering (and after "Load more proofs"), cards glide from where they rendered to their place in design order. Moving cards lift, tilt slightly and glow in their design colour, then land with a few sparkles. Uses the Web Animations API (no extra calls, nothing kept running afterwards) and is skipped when the viewer's system asks for reduced motion. Changing the Design dropdown does not animate.
+
 ## Pre-prod 1.2.27
 
 - Removed the "All proofs | Group by design" switch and the grouped view (section headings, "+N more" stacks). Proofs are already ordered by design (A first, then B, C, ...), so one view is enough.

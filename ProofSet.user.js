@@ -654,6 +654,55 @@
     return diff / fa.px.length < 2; // average difference under 2 of 255 per channel
   }
 
+  // After the proofs render, cards glide from where they were to their place in design order (FLIP:
+  // measure, reorder, then animate the difference). Moving cards lift and glow in their design colour,
+  // with a few sparkles where they land. Web Animations only (not CSS transitions, which ProofSet turns
+  // off inside its overlay); skipped when the viewer prefers reduced motion or nothing moved.
+  function magicReorder(cards, reorder) {
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+    reorder();
+    if (reduce || typeof Element.prototype.animate !== 'function') return;
+    let k = 0;
+    cards.forEach((c) => {
+      if (c.classList.contains('ps-off')) return;
+      const a = before.get(c);
+      const b = c.getBoundingClientRect();
+      if (!a || !a.width) return;
+      const dx = a.left - b.left;
+      const dy = a.top - b.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const col = getComputedStyle(c).getPropertyValue('--dc').trim() || '#0a2ecc';
+      const delay = Math.min(k++ * 45, 400);
+      c.style.zIndex = '3';
+      const anim = c.animate([
+        { transform: `translate(${dx}px, ${dy}px) scale(1)`, boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.55 - 18}px) scale(1.05) rotate(${dx > 0 ? -1.5 : 1.5}deg)`, boxShadow: `0 22px 44px rgba(17,24,39,.22), 0 0 0 2px ${col}, 0 0 28px ${col}`, offset: 0.45 },
+        { transform: 'translate(0, 0) scale(1)', boxShadow: `0 0 0 1px ${col}, 0 0 18px ${col}`, offset: 0.85 },
+        { transform: 'none', boxShadow: '0 0 0 0 rgba(0,0,0,0)' },
+      ], { duration: 900, delay, easing: 'cubic-bezier(.22,.9,.25,1)', fill: 'backwards' });
+      anim.onfinish = anim.oncancel = () => { c.style.zIndex = ''; };
+      setTimeout(() => sparkle(c, col), delay + 650);
+    });
+  }
+  function sparkle(card, col) {
+    if (!card.isConnected) return;
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.textContent = '\u2726';
+      sp.setAttribute('aria-hidden', 'true');
+      sp.style.cssText = `position:absolute;pointer-events:none;z-index:4;font-size:${10 + Math.random() * 10}px;color:${col};`
+        + `left:${10 + Math.random() * 80}%;top:${5 + Math.random() * 40}%;text-shadow:0 0 6px ${col}`;
+      card.appendChild(sp);
+      const ang = Math.random() * Math.PI * 2;
+      sp.animate([
+        { transform: 'translate(0,0) scale(0) rotate(0deg)', opacity: 0 },
+        { transform: `translate(${Math.cos(ang) * 14}px, ${Math.sin(ang) * 14}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(${Math.cos(ang) * 30}px, ${Math.sin(ang) * 30 - 10}px) scale(0) rotate(180deg)`, opacity: 0 },
+      ], { duration: 800 + Math.random() * 300, delay: i * 50, easing: 'ease-out' }).onfinish = () => sp.remove();
+    }
+  }
+
   // Design letters A, B, ... Z, AA, AB ... Colors differ in lightness as well as hue; white letters pass 4.5:1.
   const DESIGN_COLORS = ['#0a2ecc', '#b45309', '#047857', '#7c3aed', '#be123c', '#0e7490', '#4d7c0f', '#a21caf'];
   const designLetter = (i) => (i >= 26 ? String.fromCharCode(65 + Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
@@ -2039,11 +2088,15 @@
       // One view: every proof ordered by design (A first, then B, C, ...; failed proofs last; sample order
       // within a design). The Design dropdown on the right shows just one design.
       const items = cards.map((card, i) => ({ card, i, d: bySig.get(sigs[i]) || null }));
-      const applyView = () => {
+      const applyView = (animate) => {
         const filter = grid._psFilter || '';
         const rank = (it) => (it.d ? it.d.idx : Infinity);
-        items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
-        items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
+        const reorder = () => {
+          items.forEach((it) => it.card.classList.toggle('ps-off', !inFilter(it.d, filter)));
+          items.slice().sort((a, b) => rank(a) - rank(b) || a.i - b.i).forEach((it) => grid.appendChild(it.card));
+        };
+        if (animate) magicReorder(items.map((it) => it.card), reorder);
+        else reorder();
       };
       const sortBox = $('ps-sort');
       // Up to 8 designs: one option each. More: options for designs shared by 2+ proofs, and one option
@@ -2060,7 +2113,7 @@
       };
       const fNow = grid._psFilter || '';
       if (fNow && !(fNow === SOLO ? designs.length > 8 && solo.length : designs.some((d) => d.letter === fNow))) grid._psFilter = '';
-      applyView();
+      applyView(true); // glide the cards into design order
       paintFilter();
       // Only worth filtering when the sample has more than one design.
       sortBox.hidden = view.test || rendered < 2 || designs.length < 2;
